@@ -54,6 +54,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.lockitall.app.R
+import com.lockitall.app.data.AuthRepo
 import com.lockitall.app.data.Keys
 import com.lockitall.app.data.MinutesRepo
 import com.lockitall.app.data.dataStore
@@ -68,6 +69,7 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
     val prefs by context.dataStore.data.collectAsState(initial = emptyPreferences())
     val minutes by MinutesRepo.minutes.collectAsState()
     val scope = rememberCoroutineScope()
+    val user by AuthRepo.userFlow.collectAsState(initial = AuthRepo.currentUser())
 
     val setupDone = prefs[Keys.SETUP_DONE] ?: false
     val blocked = prefs[Keys.BLOCKED] ?: emptySet()
@@ -92,9 +94,10 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
         ActivityResultContracts.RequestPermission()
     ) { permTick++ }
 
-    // Start the shield only when the user has a block list and both permissions.
-    LaunchedEffect(blocked, hasUsage, hasOverlay) {
-        if (blocked.isNotEmpty() && hasUsage && hasOverlay) {
+    // The shield runs only for a signed-in user who has a block list and both permissions.
+    val signedIn = user != null
+    LaunchedEffect(blocked, hasUsage, hasOverlay, signedIn) {
+        if (signedIn && blocked.isNotEmpty() && hasUsage && hasOverlay) {
             ShieldService.start(context)
         } else {
             ShieldService.stop(context)
@@ -102,7 +105,9 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
-        if (!setupDone) {
+        if (user == null) {
+            SignInScreen(lastMethod = prefs[Keys.LAST_METHOD])
+        } else if (!setupDone) {
             SetupScreen(
                 hasUsage = hasUsage,
                 hasOverlay = hasOverlay,
@@ -118,6 +123,13 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
                 },
                 onContinue = {
                     scope.launch { context.dataStore.edit { it[Keys.SETUP_DONE] = true } }
+                },
+                accountEmail = user?.email.orEmpty(),
+                onSignOut = { scope.launch { AuthRepo.signOut(context) } },
+                onDeleteAccount = {
+                    runCatching { AuthRepo.deleteAccount(context) }
+                        .exceptionOrNull()
+                        ?.let { it.message ?: "Could not delete the account. Try again." }
                 }
             )
         } else {

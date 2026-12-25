@@ -4,8 +4,8 @@ Free Android screen-time blocker. Lock chosen apps behind a small arcade. Win or
 
 - App: **LockItAll** (`com.lockitall.app`), Kotlin, Material 3, dark "arcade cabinet" look (amber accent, Barlow Condensed headings, flat panels).
 - Android 8.0+ (minSdk 26), targetSdk 36.
-- No internet permission, no accounts, no analytics, no payments in the app. Data stays on the phone (DataStore).
-- Website: https://lockitall.web.app (Firebase Hosting, Spark plan). The site has optional accounts and a feedback form (Firebase Auth + Firestore).
+- An account is required and lives inside the app: Google or any personal email + password (Firebase Authentication). Minutes and the block list sync to the user's own Firestore record. No ads and no payments at this time.
+- Website: https://lockitall.web.app (Firebase Hosting, Spark plan). The site has no accounts.
 - GitHub: https://github.com/kaflesaksham2-spec/lockitall
 
 ## Folder map
@@ -13,9 +13,10 @@ Free Android screen-time blocker. Lock chosen apps behind a small arcade. Win or
 | Path | What it is |
 | --- | --- |
 | `app/` | Android app source (Kotlin + Compose + shield overlay XML) |
-| `public/` | Website files that Firebase Hosting uploads (`index.html`, `styles.css`, `app.js`, `account.js`, `firebase-config.js`, `fonts/`) |
-| `firebase.json`, `.firebaserc` | Firebase config: Hosting, Firestore rules, Auth providers (project `lockitall`) |
-| `firestore.rules`, `firestore.indexes.json` | Firestore security rules for the feedback collection |
+| `public/` | Website files that Firebase Hosting uploads (`index.html`, `styles.css`, `app.js`, `privacy.html`, `terms.html`, `fonts/`) |
+| `firebase.json`, `.firebaserc` | Firebase config: Hosting (clean URLs, cache headers), Firestore rules, Auth providers (project `lockitall`) |
+| `firestore.rules`, `firestore.indexes.json` | Firestore rules for `users/{uid}` (each user's own minutes and block list) |
+| `app/google-services.json` | Firebase config for the Android app (package `com.lockitall.app`). Not in git. Get it again with `firebase apps:sdkconfig android 1:537534140568:android:0eec675674ab4bf9f040ed -o app/google-services.json` |
 | `lockitall-release.jks` | Release signing keystore - **keep private, back it up** (not in git) |
 | `keystore.properties` | Passwords for the keystore - **keep private** (not in git) |
 | `LockItAll-v1.apk` | Signed release APK (upload this to GitHub Releases; not in git) |
@@ -64,11 +65,17 @@ Optional: with a phone connected by USB (or an emulator running), `gradlew.bat c
 ### D. What to tap on the phone
 
 1. Open **LockItAll** from the app drawer.
-2. **Setup screen**
+2. **Sign in** (required)
+   - Shield artwork sits at the top. Two buttons sit low on the screen: **Continue with Google** and **Continue with email**.
+   - Email uses one form for both sign-in and sign-up, with any personal email address. Enter the email and a password of 8 or more characters. A new email creates the account. An existing email signs in. "Forgot password?" sends a reset link to that email.
+   - The button used last time shows a small **Last used** badge.
+   - Privacy Policy and Terms links are at the bottom of the screen.
+3. **Setup screen**
    - Tap **Open Usage Access settings** -> tap **LockItAll** in the list -> turn on **Permit usage access** -> press Back. Step 1 now shows "Done".
    - Tap **Open Display settings** -> turn on **Allow display over other apps** for LockItAll -> press Back. Step 2 shows "Done".
    - (Optional) Tap **Allow notifications** -> **Allow**.
    - Tap **Continue to block list**.
+   - At the bottom of the Setup screen you can see your email, **Sign out**, and **Delete account** (removes the synced record and the sign-in account).
 3. **Block list**
    - You see your installed apps with icons and names. System background apps are hidden.
    - Turn on the switch next to one app you want to block (for example a browser or a game). It saves automatically.
@@ -134,9 +141,7 @@ After publishing, the download button on the site works as-is. Nothing else to c
 
 ## Milestone 3 - Website on Firebase Hosting
 
-The site is in `public\`: `index.html`, `styles.css`, `app.js`, `account.js`, `firebase-config.js` and `fonts\` (Barlow Condensed, self-hosted, OFL license). No images, no frameworks, no build step.
-
-The `firebase-config.js` values (API key, app ID) are public web app identifiers. They are safe to commit. Real protection comes from the Auth providers and the Firestore rules.
+The site is in `public\`: `index.html`, `styles.css`, `app.js`, `privacy.html`, `terms.html` and `fonts\` (Barlow Condensed, self-hosted, OFL license). No images, no frameworks, no build step. The website has no accounts. Sign-in happens only inside the app. Hosting uses clean URLs, so `/privacy` and `/terms` serve the two policy pages.
 
 ### First time on a new PC
 
@@ -169,23 +174,26 @@ firebase deploy --only auth
 
 Deploy the three areas in separate commands if one command times out. Live URL: https://lockitall.web.app
 
-### Accounts and feedback (Firebase)
+### Accounts and sync (Firebase)
 
-- Sign-in is for the website only. The app stays offline: no accounts inside the app, no internet permission.
-- Providers: Email/Password and Google (enabled through `firebase.json` -> `"auth"`).
-- Feedback notes go to the Firestore collection `feedback` (database in `asia-south1`).
-- `firestore.rules`: a signed-in user can create a feedback note with the right fields and `createdAt` set to the server time; a user can read and delete only their own notes; everything else is denied.
-- The site maps Firebase error codes to plain English messages. It also has "Forgot password" (sends a reset email).
-- "Delete account" deletes the user's feedback notes first, then the sign-in account. The confirmation step is in the page.
-- Authorized domains for sign-in: `lockitall.web.app`, `lockitall.firebaseapp.com`, `localhost`.
+- Sign-in is inside the app only. Providers: Email/Password (any personal email address) and Google, enabled through `firebase.json` -> `"auth"`. The website has no accounts.
+- Android app in Firebase: **LockItAll**, package `com.lockitall.app`, app id `1:537534140568:android:0eec675674ab4bf9f040ed`. The release and debug SHA-1 and SHA-256 keys are registered on that app, so Google sign-in works with both APKs.
+- `app/google-services.json` is the config for that app and is not committed. Keep the copy in the project folder.
+- Each user's minutes and block list are stored in Firestore at `users/{uid}` in the `(default)` database (`asia-south1`).
+- `firestore.rules`: only the signed-in owner can read, create, update or delete their own record. Writes must hold only `minutes` (int, 0 to 100000), `blockedApps` (list of up to 300 strings) and `updatedAt` (must be the server time). Everything else is denied.
+- On sign-in the app reads the user's record and applies it to the phone. After that, changes to minutes or the block list are written back.
+- The sign-in screen maps Firebase error codes to plain messages. One email form handles sign-in and sign-up. "Forgot password?" sends a reset email.
+- Sign out clears the minutes and block list from the phone and stops the shield. Delete account removes the synced record and the sign-in account.
+- Phone OTP (SMS) is not used: since September 2024 Google requires a linked Cloud Billing account (Blaze, paid) for Firebase phone sign-in, and Spark cannot send SMS.
 
 ### Free Spark plan notes
 
 - Hosting: 10 GB stored, about 360 MB a day of transfer. The page is light (about 60 KB plus fonts).
 - Auth: free for Email/Password and Google sign-in.
-- Firestore: free daily reads/writes/deletes are plenty for feedback. No Cloud Functions, so everything runs in the browser on the free plan.
+- Firestore: free daily reads/writes/deletes are plenty for one small record per user. No Cloud Functions are needed.
+- Ads: none at this time.
 - APK files are not allowed on Firebase Hosting. That is why the download button points to GitHub Releases.
 
-### Feedback email
+### Contact email
 
-The page also has a `mailto:kaflesaksham2@gmail.com` link. Change it in `public\index.html` if you want a different address, then deploy again.
+The Privacy Policy and Terms pages show `kaflesaksham2@gmail.com` for questions and deletion requests. Change it in `public\privacy.html` and `public\terms.html`, then deploy again.

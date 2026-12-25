@@ -1,36 +1,36 @@
 rules_version = '2';
 
-// LockItAll website feedback only.
+// LockItAll account data.
 //
-// - Anyone can create feedback after signing in on the website.
-// - A signed-in user can read and delete only their own feedback.
-// - Nothing else in the database can be read or written from a browser.
-// - The builder reads feedback in the Firebase console.
+// Each signed-in user has one private record: users/{uid}
+//   minutes     int    the current minutes balance
+//   blockedApps list   package names of the blocked apps
+//   updatedAt   time   server time of the last write
+//
+// - A signed-in user can read, create, update and delete only their own record.
+// - The fields and sizes are checked on every write.
+// - Nothing else in the database can be read or written from the app or a browser.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    match /feedback/{docId} {
+    match /users/{uid} {
       function isOwner() {
-        return request.auth != null && resource.data.uid == request.auth.uid;
+        return request.auth != null && request.auth.uid == uid;
       }
 
-      function isValidFeedback() {
+      function isValidRecord() {
         let d = request.resource.data;
-        return request.auth != null
-          && d.keys().hasOnly(['uid', 'email', 'topic', 'message', 'createdAt', 'page'])
-          && d.uid == request.auth.uid
-          && d.email == request.auth.token.email
-          && d.topic in ['bug', 'idea', 'other']
-          && d.message is string
-          && d.message.size() >= 5
-          && d.message.size() <= 2000
-          && d.page is string
-          && d.page.size() <= 40
-          && d.createdAt == request.time;
+        return d.keys().hasOnly(['minutes', 'blockedApps', 'updatedAt'])
+          && d.minutes is int
+          && d.minutes >= 0
+          && d.minutes <= 100000
+          && d.blockedApps is list
+          && d.blockedApps.size() <= 300
+          && d.updatedAt == request.time;
       }
 
-      allow create: if isValidFeedback();
       allow read, delete: if isOwner();
+      allow create, update: if isOwner() && isValidRecord();
     }
 
     match /{document=**} {

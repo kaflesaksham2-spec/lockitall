@@ -3,7 +3,9 @@ package com.lockitall.app.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,18 +19,27 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lockitall.app.R
+import kotlinx.coroutines.launch
 
 @Composable
 fun SetupScreen(
@@ -38,9 +49,18 @@ fun SetupScreen(
     onOpenUsage: () -> Unit,
     onOpenOverlay: () -> Unit,
     onAskNotifications: () -> Unit,
-    onContinue: () -> Unit
+    onContinue: () -> Unit,
+    accountEmail: String,
+    onSignOut: () -> Unit,
+    onDeleteAccount: suspend () -> String?
 ) {
     val ready = hasUsage && hasOverlay
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var confirmingDelete by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var accountMessage by remember { mutableStateOf<String?>(null) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -65,23 +85,16 @@ fun SetupScreen(
                 letterSpacing = 1.8.sp
             )
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
         Text(
-            text = "Lock the apps that steal your time. Win your minutes in the arcade.",
+            text = "Three steps to start.",
             color = Paper,
             fontFamily = Display,
             fontSize = 31.sp,
             fontWeight = FontWeight.SemiBold,
             lineHeight = 32.sp
         )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = "Three quick steps. Each button opens the right Android settings screen for you.",
-            color = Muted,
-            fontSize = 14.sp,
-            lineHeight = 20.sp
-        )
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
 
         HorizontalDivider(color = LineColor)
         SetupStep(
@@ -89,8 +102,8 @@ fun SetupScreen(
             title = "Usage access",
             done = hasUsage,
             status = if (hasUsage) "Done" else "Needed",
-            explanation = "Lets LockItAll see which app is open, so it knows when you open a blocked app. It cannot read your messages or see what you type.",
-            hint = "In the list, tap LockItAll, turn on \"Permit usage access\", then press Back.",
+            explanation = "Lets LockItAll see which app is open.",
+            hint = "Tap LockItAll and turn on \"Permit usage access\", then press Back.",
             buttonText = "Open Usage Access settings",
             onClick = onOpenUsage
         )
@@ -99,8 +112,8 @@ fun SetupScreen(
             title = "Display over other apps",
             done = hasOverlay,
             status = if (hasOverlay) "Done" else "Needed",
-            explanation = "Lets LockItAll show the shield on top of a blocked app when you have 0 minutes.",
-            hint = "Turn on \"Allow display over other apps\" for LockItAll, then press Back.",
+            explanation = "Lets LockItAll show the shield over blocked apps at 0 minutes.",
+            hint = "Turn on \"Allow display over other apps\", then press Back.",
             buttonText = "Open Display settings",
             onClick = onOpenOverlay
         )
@@ -109,34 +122,36 @@ fun SetupScreen(
             title = "Notifications (optional)",
             done = hasNotif,
             status = if (hasNotif) "On" else "Optional",
-            explanation = "Shows a small ongoing notice while LockItAll protects your apps, so Android keeps the shield running.",
-            hint = "Allow LockItAll to send notifications, then press Back.",
+            explanation = "Keeps the shield running in the background.",
+            hint = "Allow notifications, then press Back.",
             buttonText = "Allow notifications",
             onClick = onAskNotifications
         )
 
-        Spacer(Modifier.height(20.dp))
-        Surface(
-            color = Panel,
-            shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, LineColor),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(14.dp)) {
-                Text(
-                    text = "YOUR PRIVACY",
-                    color = Amber,
-                    fontFamily = Display,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
-                    letterSpacing = 1.4.sp
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(PRIVACY_TEXT, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
-            }
+        Spacer(Modifier.height(18.dp))
+        Text(PRIVACY_TEXT, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Spacer(Modifier.height(4.dp))
+        Row {
+            Text(
+                text = "Privacy Policy",
+                color = Amber,
+                fontSize = 13.sp,
+                modifier = Modifier
+                    .clickable { openUrl(context, PRIVACY_URL) }
+                    .padding(vertical = 6.dp)
+            )
+            Text("  ·  ", color = Faint, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
+            Text(
+                text = "Terms",
+                color = Amber,
+                fontSize = 13.sp,
+                modifier = Modifier
+                    .clickable { openUrl(context, TERMS_URL) }
+                    .padding(vertical = 6.dp)
+            )
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
         Button(
             onClick = onContinue,
             enabled = ready,
@@ -161,7 +176,99 @@ fun SetupScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        Spacer(Modifier.height(12.dp))
+
+        Spacer(Modifier.height(22.dp))
+        HorizontalDivider(color = LineColor)
+        Spacer(Modifier.height(14.dp))
+
+        Text(
+            text = "ACCOUNT",
+            color = Amber,
+            fontFamily = Display,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            letterSpacing = 1.4.sp
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = accountEmail.ifBlank { "Signed in" },
+            color = Paper,
+            fontSize = 14.sp
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(
+                onClick = {
+                    accountMessage = null
+                    onSignOut()
+                },
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
+            ) {
+                Text("Sign out", color = Amber, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.width(20.dp))
+            TextButton(
+                onClick = { accountMessage = null; confirmingDelete = true },
+                enabled = !deleting,
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = Vermilion)
+            ) {
+                Text("Delete account", color = Vermilion, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (confirmingDelete) {
+            Surface(
+                color = Panel,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, LineColor),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        text = "Delete your account and its synced minutes and block list? This cannot be undone.",
+                        color = Paper,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = {
+                                if (deleting) return@TextButton
+                                deleting = true
+                                accountMessage = null
+                                scope.launch {
+                                    val error = onDeleteAccount()
+                                    deleting = false
+                                    confirmingDelete = false
+                                    if (error != null) accountMessage = error
+                                }
+                            },
+                            enabled = !deleting,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            colors = ButtonDefaults.textButtonColors(contentColor = Vermilion)
+                        ) {
+                            Text(
+                                text = if (deleting) "Deleting…" else "Delete forever",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        TextButton(
+                            onClick = { confirmingDelete = false },
+                            enabled = !deleting,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text("Cancel", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+        if (accountMessage != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(accountMessage!!, color = Vermilion, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -176,7 +283,7 @@ private fun SetupStep(
     buttonText: String,
     onClick: () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Text(
                 text = number,
@@ -200,28 +307,20 @@ private fun SetupStep(
                     )
                     Tag(status, if (done) WinGreen else Amber)
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(explanation, color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
             }
         }
         Spacer(Modifier.height(10.dp))
         Column(Modifier.padding(start = 42.dp)) {
             if (!done) {
-                Surface(
-                    color = Panel,
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, LineColor),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "After the screen opens: $hint",
-                        color = Paper,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "After the screen opens: $hint",
+                    color = Paper,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+                Spacer(Modifier.height(10.dp))
                 Button(
                     onClick = onClick,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -238,7 +337,7 @@ private fun SetupStep(
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (title.startsWith("Notifications")) "On (optional) — nothing else to do here." else "Done — nothing else to do here.",
+                        text = if (title.startsWith("Notifications")) "On (optional)" else "Done",
                         color = WinGreen,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium

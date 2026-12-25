@@ -698,3 +698,17 @@ img, svg { display: block; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Legal pages ---------- */
+
+.legal { padding-top: 56px; padding-bottom: 72px; }
+.legal h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); max-width: 20ch; }
+.legal .updated {
+  margin-top: 12px; color: var(--faint); font-family: var(--font-mono);
+  font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase;
+}
+.legal h2 { margin: 34px 0 10px; font-size: clamp(1.4rem, 2.6vw, 1.9rem); max-width: none; }
+.legal p, .legal li { color: var(--muted); max-width: 62ch; }
+.legal ul { margin: 0 0 12px; padding-left: 20px; }
+.legal li { margin-bottom: 6px; }
+.legal strong { color: var(--paper); font-weight: 600; }

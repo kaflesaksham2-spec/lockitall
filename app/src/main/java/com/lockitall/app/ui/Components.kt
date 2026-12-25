@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 const val PRIVACY_TEXT =
-    "LockItAll works only on your phone. It does not collect data. It does not read your messages. It does not see what you type. It has no internet permission."
+    "LockItAll keeps your minutes and block list on this phone and syncs them to your account. It does not read your messages or see what you type."
 
 /** The minutes balance shown in the top bar: a small counter tab, like on a cabinet. */
 @Composable

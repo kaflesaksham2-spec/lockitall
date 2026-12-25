@@ -147,7 +147,7 @@
             android:fontFamily="monospace"
             android:gravity="center"
             android:lineSpacingExtra="3dp"
-            android:text="LockItAll works only on your phone. No internet. No data collected.\nYou can turn LockItAll off in Settings or uninstall it at any time."
+                            android:text="Your minutes and block list sync to your account.\nYou can turn LockItAll off in Settings or uninstall it at any time."
             android:textColor="@color/faint"
             android:textSize="10sp" />
     </LinearLayout>

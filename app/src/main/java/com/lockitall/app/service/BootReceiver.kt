@@ -1,0 +1,40 @@
+package com.lockitall.app.service
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import com.lockitall.app.data.Keys
+import com.lockitall.app.data.dataStore
+import com.lockitall.app.util.SystemUtils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/** Restarts the shield service after a reboot or an app update, but only if a block list exists. */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+
+        val pending = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val app = context.applicationContext
+                val blocked = runCatching {
+                    app.dataStore.data.first()[Keys.BLOCKED] ?: emptySet()
+                }.getOrDefault(emptySet())
+                if (blocked.isNotEmpty() &&
+                    SystemUtils.hasUsageAccess(app) &&
+                    Settings.canDrawOverlays(app)
+                ) {
+                    ShieldService.start(app)
+                }
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}

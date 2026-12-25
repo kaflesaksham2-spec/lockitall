@@ -1,0 +1,29 @@
+# Android build output
+.gradle/
+build/
+app/build/
+.kotlin/
+*.iml
+.idea/
+
+# Local machine files
+local.properties
+.freebuff/
+
+# Signing secrets - never commit these
+keystore.properties
+*.jks
+*.keystore
+
+# Firebase deploy files
+.firebase/
+
+# Firebase config for Android (not used by the app; keep it out of git)
+app/google-services.json
+
+# Built APKs go on GitHub Releases, not in git
+*.apk
+
+# Temporary files
+.fb-*.tmp.js
+.screens/

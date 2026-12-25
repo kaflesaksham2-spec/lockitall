@@ -1,0 +1,40 @@
+rules_version = '2';
+
+// LockItAll website feedback only.
+//
+// - Anyone can create feedback after signing in on the website.
+// - A signed-in user can read and delete only their own feedback.
+// - Nothing else in the database can be read or written from a browser.
+// - The builder reads feedback in the Firebase console.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /feedback/{docId} {
+      function isOwner() {
+        return request.auth != null && resource.data.uid == request.auth.uid;
+      }
+
+      function isValidFeedback() {
+        let d = request.resource.data;
+        return request.auth != null
+          && d.keys().hasOnly(['uid', 'email', 'topic', 'message', 'createdAt', 'page'])
+          && d.uid == request.auth.uid
+          && d.email == request.auth.token.email
+          && d.topic in ['bug', 'idea', 'other']
+          && d.message is string
+          && d.message.size() >= 5
+          && d.message.size() <= 2000
+          && d.page is string
+          && d.page.size() <= 40
+          && d.createdAt == request.time;
+      }
+
+      allow create: if isValidFeedback();
+      allow read, delete: if isOwner();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,436 @@
+package com.lockitall.app.service
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.content.res.Configuration
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.ContextThemeWrapper
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.WindowManager
+import android.widget.TextView
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import androidx.datastore.preferences.core.emptyPreferences
+import com.lockitall.app.MainActivity
+import com.lockitall.app.R
+import com.lockitall.app.data.Keys
+import com.lockitall.app.data.MinutesRepo
+import com.lockitall.app.data.dataStore
+import com.lockitall.app.util.SystemUtils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Foreground service (type specialUse) that:
+ *  - checks every 500 ms which app is in the foreground (UsageStatsManager),
+ *  - counts minutes down while a blocked app is in front,
+ *  - draws the full-screen shield when minutes reach 0,
+ *  - draws a tiny timer pill while minutes are left.
+ *
+ * It does NOT use the Accessibility service and does NOT use device admin.
+ */
+class ShieldService : Service() {
+
+    companion object {
+        const val CHANNEL_ID = "shield_service"
+        const val NOTIF_ID = 1001
+        const val EXTRA_TAB = "open_tab"
+        const val TAB_ARCADE = "arcade"
+        const val TAB_SKILL = "skill"
+        const val TAB_CHANCE = "chance"
+
+        // 500 ms is the fastest poll we allow. Slower = lighter on the battery.
+        private const val POLL_MS = 500L
+        private const val ONE_MINUTE_MS = 60_000L
+
+        fun start(context: Context) {
+            try {
+                val app = context.applicationContext
+                ContextCompat.startForegroundService(app, Intent(app, ShieldService::class.java))
+            } catch (_: Exception) {
+            }
+        }
+
+        fun stop(context: Context) {
+            try {
+                val app = context.applicationContext
+                app.stopService(Intent(app, ShieldService::class.java))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private lateinit var windowManager: WindowManager
+    private lateinit var usageStats: UsageStatsManager
+
+    private var shieldView: View? = null
+    private var shownForPackage: String? = null
+    private var timerView: TextView? = null
+    private var timerLabel: String? = null
+
+    private var blocked: Set<String> = emptySet()
+    private var protected: Set<String> = emptySet()
+    private var lastForeground: String? = null
+    private var lastPollAt = 0L
+    private var msIntoMinute = 0L
+    private var lastBalance = 0
+    private var firstPoll = true
+    private var polling = false
+
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            if (!polling) return
+            try {
+                poll()
+            } catch (_: Exception) {
+            }
+            if (polling) handler.postDelayed(this, POLL_MS)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        usageStats = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        createChannel()
+
+        scope.launch {
+            // PackageManager work happens off the main thread so the UI never stalls.
+            protected = withContext(Dispatchers.IO) { SystemUtils.protectedPackages(applicationContext) }
+        }
+
+        // Keep the block list fresh while the service runs.
+        scope.launch {
+            applicationContext.dataStore.data
+                .catch { emit(emptyPreferences()) }
+                .collect { prefs -> blocked = prefs[Keys.BLOCKED] ?: emptySet() }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startInForeground()
+        if (!Settings.canDrawOverlays(this) || !SystemUtils.hasUsageAccess(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (!polling) {
+            polling = true
+            lastPollAt = 0L
+            firstPoll = true
+            lastForeground = null
+            handler.post(pollRunnable)
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        polling = false
+        handler.removeCallbacksAndMessages(null)
+        hideShield()
+        hideTimer()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Recreate overlay views for the new screen size. The next poll redraws them.
+        hideShield()
+        hideTimer()
+    }
+
+    private fun startInForeground() {
+        val pending = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            ),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("LockItAll is protecting you")
+            .setContentText("Watching your blocked apps. Tap to open.")
+            .setContentIntent(pending)
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+        // Android 14+ needs the type here, and the manifest declares specialUse + its property.
+        ServiceCompat.startForeground(
+            this,
+            NOTIF_ID,
+            notification,
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        )
+    }
+
+    private fun createChannel() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(CHANNEL_ID) == null) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Shield protection",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            channel.description = "Shows while LockItAll watches your blocked apps."
+            channel.setShowBadge(false)
+            nm.createNotificationChannel(channel)
+        }
+    }
+
+    private fun poll() {
+        // If a permission was taken away, stop cleanly. The user stays in control.
+        if (!Settings.canDrawOverlays(this) || !SystemUtils.hasUsageAccess(this)) {
+            hideShield()
+            hideTimer()
+            stopSelf()
+            return
+        }
+
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val dt = if (lastPollAt == 0L) 0L else (nowElapsed - lastPollAt).coerceIn(0L, 2000L)
+        lastPollAt = nowElapsed
+
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (!power.isInteractive) {
+            // Screen is off. Pause everything.
+            hideShield()
+            hideTimer()
+            lastBalance = MinutesRepo.minutes.value
+            return
+        }
+
+        val pkg = detectForeground()
+        val balance = MinutesRepo.minutes.value
+        if (balance > lastBalance) msIntoMinute = 0L // fresh minutes start a full minute
+        lastBalance = balance
+
+        val isBlocked = pkg != null && pkg != packageName && pkg in blocked && pkg !in protected
+
+        if (isBlocked && pkg != null) {
+            if (balance > 0) {
+                hideShield()
+                // Count down ONLY while a blocked app is in the foreground.
+                msIntoMinute += dt
+                var left = MinutesRepo.minutes.value
+                while (msIntoMinute >= ONE_MINUTE_MS && left > 0) {
+                    msIntoMinute -= ONE_MINUTE_MS
+                    left -= 1
+                    MinutesRepo.setMinutes(left)
+                }
+                if (left > 0) {
+                    showTimer("$left min left")
+                } else {
+                    msIntoMinute = 0L
+                    hideTimer()
+                    showShield(pkg, 0)
+                }
+            } else {
+                msIntoMinute = 0L
+                hideTimer()
+                showShield(pkg, 0)
+            }
+        } else {
+            // Home screen, LockItAll itself, a non-blocked app or system UI: pause and hide.
+            hideShield()
+            hideTimer()
+        }
+    }
+
+    /** Returns the package of the app currently in front, using UsageStatsManager. */
+    private fun detectForeground(): String? {
+        val now = System.currentTimeMillis()
+        val window = if (firstPoll) 60_000L else 3_000L
+        firstPoll = false
+        val events = try {
+            usageStats.queryEvents(now - window, now)
+        } catch (e: Exception) {
+            null
+        } ?: return lastForeground
+
+        val event = UsageEvents.Event()
+        var found: String? = null
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            // MOVE_TO_FOREGROUND and ACTIVITY_RESUMED have the same value (1).
+            if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) {
+                found = event.packageName
+            }
+        }
+        if (found != null) lastForeground = found
+        return lastForeground
+    }
+
+    // ---------- Shield overlay ----------
+
+    private fun showShield(pkg: String, balance: Int) {
+        val existing = shieldView
+        if (existing != null) {
+            if (shownForPackage != pkg) {
+                bindShield(existing, pkg, balance)
+                shownForPackage = pkg
+            }
+            return
+        }
+        val themed = ContextThemeWrapper(this, R.style.Theme_LockItAll_Shield)
+        val view = LayoutInflater.from(themed).inflate(R.layout.view_shield, null)
+        bindShield(view, pkg, balance)
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                // Let the overlay cover the status bar and the navigation bar too.
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        try {
+            windowManager.addView(view, params)
+            shieldView = view
+            shownForPackage = pkg
+        } catch (_: Exception) {
+            shieldView = null
+            shownForPackage = null
+        }
+    }
+
+    private fun bindShield(view: View, pkg: String, balance: Int) {
+        view.findViewById<TextView>(R.id.shieldTitle).text = "You are out of minutes"
+        view.findViewById<TextView>(R.id.shieldBlockedApp).text =
+            "${appLabel(pkg)} is locked while you have 0 minutes."
+        view.findViewById<TextView>(R.id.shieldBalance).text =
+            if (balance == 1) "1 minute" else "$balance minutes"
+
+        view.findViewById<View>(R.id.btnArcade).setOnClickListener { openMain(TAB_ARCADE) }
+        view.findViewById<View>(R.id.btnSkill).setOnClickListener { openMain(TAB_SKILL) }
+        val chance = view.findViewById<View>(R.id.btnChance)
+        chance.visibility = if (balance > 0) View.VISIBLE else View.GONE
+        chance.setOnClickListener { openMain(TAB_CHANCE) }
+    }
+
+    private fun hideShield() {
+        shieldView?.let { v ->
+            try {
+                windowManager.removeView(v)
+            } catch (_: Exception) {
+            }
+        }
+        shieldView = null
+        shownForPackage = null
+    }
+
+    // ---------- Tiny floating timer ----------
+
+    private fun showTimer(label: String) {
+        val existing = timerView
+        if (existing != null) {
+            if (timerLabel != label) {
+                existing.text = label
+                timerLabel = label
+            }
+            return
+        }
+        val themed = ContextThemeWrapper(this, R.style.Theme_LockItAll_Shield)
+        val view = LayoutInflater.from(themed).inflate(R.layout.view_timer, null) as TextView
+        view.text = label
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(14)
+            y = dp(44)
+        }
+        try {
+            windowManager.addView(view, params)
+            timerView = view
+            timerLabel = label
+        } catch (_: Exception) {
+            timerView = null
+        }
+    }
+
+    private fun hideTimer() {
+        timerView?.let { v ->
+            try {
+                windowManager.removeView(v)
+            } catch (_: Exception) {
+            }
+        }
+        timerView = null
+        timerLabel = null
+    }
+
+    // ---------- Helpers ----------
+
+    private fun openMain(tab: String) {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            )
+            putExtra(EXTRA_TAB, tab)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun appLabel(pkg: String): String = try {
+        val pm = packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Exception) {
+        pkg
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+}

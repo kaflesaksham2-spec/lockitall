@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LockItAll — Lock the apps that steal your time</title>
+  <meta name="description" content="LockItAll is a free Android screen-time blocker. Lock chosen apps behind a small arcade: win or wager minutes to open them again. No internet permission in the app, no ads, no trackers.">
+  <meta name="theme-color" content="#0E0F0B">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='20' fill='%230E0F0B'/%3E%3Cpath d='M48 10 80 21v24c0 20-14 34-32 40C30 79 16 65 16 45V21Z' fill='%2315160F' stroke='%23FFB31A' stroke-width='6' stroke-linejoin='round'/%3E%3Cpath d='M52 25 32 52h13l-5 20 23-29H49Z' fill='%23FFB31A'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=2">
+</head>
+<body>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <defs>
+    <symbol id="logo-mark" viewBox="0 0 96 96">
+      <path d="M48 8 82 20v26c0 21-15 36-34 42C29 82 14 67 14 46V20Z" fill="#15160F" stroke="#FFB31A" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M52 24 31 52h13l-5 21 24-30H49Z" fill="#FFB31A" stroke="#FFB31A" stroke-width="2" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24">
+      <rect x="6.5" y="2.5" width="11" height="19" rx="2" fill="none" stroke="currentColor" stroke-width="1.75"/>
+      <path d="M12 7v7m0 0-3-3m3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-toggle" viewBox="0 0 24 24">
+      <rect x="2.5" y="7" width="19" height="10" rx="5" fill="none" stroke="currentColor" stroke-width="1.75"/>
+      <circle cx="16.5" cy="12" r="3" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path d="M12 3 19.5 6v5.5c0 4.6-3.1 7.8-7.5 9.5-4.4-1.7-7.5-4.9-7.5-9.5V6Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+      <path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-google" viewBox="0 0 18 18">
+      <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62Z"/>
+      <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18Z"/>
+      <path fill="#FBBC05" d="M3.97 10.72A5.4 5.4 0 0 1 3.68 9c0-.6.1-1.17.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.05l3.01-2.33Z"/>
+      <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.9 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58Z"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="site-header" id="top">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="LockItAll, back to top">
+      <svg class="brand-mark" viewBox="0 0 96 96" aria-hidden="true"><use href="#logo-mark"/></svg>
+      <span class="brand-name">LockItAll</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+      <span class="nav-toggle-bar" aria-hidden="true"></span>
+      <span class="nav-toggle-label">Menu</span>
+    </button>
+    <nav class="site-nav" id="site-nav" aria-label="Main">
+      <a href="#install">Install</a>
+      <a href="#arcade">The arcade</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#faq">FAQ</a>
+      <a href="#feedback">Feedback</a>
+      <a class="nav-cta" data-apk href="https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.0/LockItAll-v1.apk" rel="noopener">Download APK</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ============================================================
+       Hero
+       ============================================================ -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">Screen-time blocker for Android <span class="dot" aria-hidden="true"></span> Free in beta</p>
+        <h1 id="hero-title">Lock the apps that steal your time.</h1>
+        <p class="lead">LockItAll locks the apps you choose. To open them again, win minutes in a small arcade: tap targets, stop a bar, or take a chance. When your minutes reach zero, a shield covers the app.</p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-download" data-apk href="https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.0/LockItAll-v1.apk" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+            <span data-apk-label>Download for Android (APK)</span>
+          </a>
+          <p class="hero-meta">Version 1.0 <span class="sep" aria-hidden="true">/</span> 8.7 MB <span class="sep" aria-hidden="true">/</span> Android 8.0 and newer</p>
+        </div>
+        <p class="inline-note" id="download-note" role="status" hidden></p>
+        <p class="hero-fine">No sign-up in the app. No internet permission. Your minutes stay on your phone.</p>
+      </div>
+
+      <aside class="meter" aria-labelledby="meter-title">
+        <div class="meter-head">
+          <span class="mono-label" id="meter-title">How minutes work</span>
+          <span class="mono-label dim">4 rules</span>
+        </div>
+        <ol class="meter-list">
+          <li>
+            <span class="meter-no">01</span>
+            <span class="meter-key">Win</span>
+            <span class="meter-text">Play an arcade game. Skill wins up to <strong>+15 minutes</strong>; Target Tap pays <strong>+10</strong>.</span>
+          </li>
+          <li>
+            <span class="meter-no">02</span>
+            <span class="meter-key">Spend</span>
+            <span class="meter-text">A blocked app drains <strong>1 minute per minute</strong> while it is on screen.</span>
+          </li>
+          <li>
+            <span class="meter-no">03</span>
+            <span class="meter-key">Pause</span>
+            <span class="meter-text">Home screen, Settings or any other app: the countdown stops.</span>
+          </li>
+          <li>
+            <span class="meter-no">04</span>
+            <span class="meter-key">Lock</span>
+            <span class="meter-text">At <strong>0 minutes</strong> the shield covers every blocked app until you win more.</span>
+          </li>
+        </ol>
+        <p class="meter-foot">Example: win Target Tap once <span aria-hidden="true">→</span> 10 minutes in one blocked app.</p>
+      </aside>
+    </div>
+
+    <div class="wrap">
+      <ul class="facts" aria-label="Key facts about the app">
+        <li>No internet permission</li>
+        <li>No ads, trackers or analytics</li>
+        <li>No account inside the app</li>
+        <li>Data stays on the phone</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       01 Install
+       ============================================================ -->
+  <section class="section" id="install" aria-labelledby="install-title">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="kicker"><span class="kicker-no">01</span> Install</p>
+        <div>
+          <h2 id="install-title">On your phone in three steps.</h2>
+          <p class="section-lead">LockItAll is not on the Play Store. You install it straight from this page, so Android will ask you to confirm twice. Both prompts are normal.</p>
+        </div>
+      </header>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="step-top">
+            <span class="step-no" aria-hidden="true">01</span>
+            <span class="step-icon" aria-hidden="true"><svg><use href="#i-phone"/></svg></span>
+          </div>
+          <h3>Download the file</h3>
+          <p>Tap <strong>Download for Android (APK)</strong> at the top. Your phone saves <strong>LockItAll-v1.apk</strong>. Open it from Downloads, or tap the download notification.</p>
+        </li>
+        <li class="step">
+          <div class="step-top">
+            <span class="step-no" aria-hidden="true">02</span>
+            <span class="step-icon" aria-hidden="true"><svg><use href="#i-toggle"/></svg></span>
+          </div>
+          <h3>Allow installs from this source</h3>
+          <p>Android asks if your browser may install apps. Tap <strong>Settings</strong>, turn on <strong>Allow from this source</strong>, then press Back to return and tap <strong>Install</strong>.</p>
+        </li>
+        <li class="step">
+          <div class="step-top">
+            <span class="step-no" aria-hidden="true">03</span>
+            <span class="step-icon" aria-hidden="true"><svg><use href="#i-shield"/></svg></span>
+          </div>
+          <h3>Get past the Play Protect warning</h3>
+          <p>Play Protect has not seen this app before. Tap <strong>More details</strong>, then <strong>Install anyway</strong>. LockItAll is a small free app from a solo builder, not from the Play Store.</p>
+        </li>
+      </ol>
+
+      <div class="plate first-run">
+        <p class="mono-label amber">In the app: first run</p>
+        <ul class="first-run-list">
+          <li><strong>Turn on two permissions.</strong> Usage access and Display over other apps. The setup screen opens both Android settings for you.</li>
+          <li><strong>Pick the apps to lock.</strong> Only apps on your home screen are listed. Settings, the dialer and emergency screens never appear.</li>
+          <li><strong>Win your first minutes.</strong> Open the Arcade tab and play. Your balance shows at the top of every screen.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       02 The arcade
+       ============================================================ -->
+  <section class="section" id="arcade" aria-labelledby="arcade-title">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="kicker"><span class="kicker-no">02</span> The arcade</p>
+        <div>
+          <h2 id="arcade-title">Win minutes. Spend them on apps.</h2>
+          <p class="section-lead">Four small games pay in minutes. The two skill games cost nothing to try. The two chance games can take minutes away, and High Stakes can take all of them.</p>
+        </div>
+      </header>
+
+      <div class="arcade-grid">
+        <div>
+          <ol class="games">
+            <li class="game">
+              <span class="game-no" aria-hidden="true">01</span>
+              <div>
+                <div class="game-head">
+                  <h3>Target Tap</h3>
+                  <span class="tag">Skill</span>
+                  <span class="tag tag-pay">+10 min</span>
+                </div>
+                <p>Tap 10 targets in 10 seconds. Each target jumps to a new spot after every tap.</p>
+                <p class="outcome">Win <span>+10 minutes</span> <span class="sep" aria-hidden="true">/</span> Lose nothing</p>
+              </div>
+            </li>
+            <li class="game">
+              <span class="game-no" aria-hidden="true">02</span>
+              <div>
+                <div class="game-head">
+                  <h3>Stop the Bar</h3>
+                  <span class="tag">Skill</span>
+                  <span class="tag tag-pay">+15 min</span>
+                </div>
+                <p>A bar slides back and forth. Tap STOP while it is inside the green zone. Win 2 of 3 tries; the zone gets smaller after each try.</p>
+                <p class="outcome">Win <span>+15 minutes</span> <span class="sep" aria-hidden="true">/</span> Lose nothing</p>
+              </div>
+            </li>
+            <li class="game">
+              <span class="game-no" aria-hidden="true">03</span>
+              <div>
+                <div class="game-head">
+                  <h3>Double or Nothing</h3>
+                  <span class="tag tag-risk">Chance &middot; 13+</span>
+                  <span class="tag">45% win</span>
+                </div>
+                <p>Wager 5 or 10 minutes from your balance. Win: you get double your wager back. Lose: the wager is gone.</p>
+                <p class="outcome">Win <span>+5 or +10 minutes</span> <span class="sep" aria-hidden="true">/</span> Lose 5 or 10</p>
+              </div>
+            </li>
+            <li class="game">
+              <span class="game-no" aria-hidden="true">04</span>
+              <div>
+                <div class="game-head">
+                  <h3>High Stakes Mode</h3>
+                  <span class="tag tag-risk">Chance &middot; 13+</span>
+                  <span class="tag">50% win</span>
+                </div>
+                <p>Wager your entire balance. Win: it doubles. Lose: it goes to zero. The app asks you to confirm first.</p>
+                <p class="outcome">Win <span>balance &times; 2</span> <span class="sep" aria-hidden="true">/</span> Lose everything</p>
+                <p class="game-warn">You can lose all your minutes.</p>
+              </div>
+            </li>
+          </ol>
+          <p class="fine">Just for fun, not real money. No purchases. Chance games are only for users 13 and older.</p>
+        </div>
+
+        <figure class="shield-figure">
+          <div class="shield-wrap">
+            <div class="shield-screen" aria-hidden="true">
+              <svg class="shield-mark" viewBox="0 0 96 96"><use href="#logo-mark"/></svg>
+              <p class="shield-brand">LockItAll</p>
+              <p class="shield-title">You are out of minutes</p>
+              <p class="shield-sub">Chrome is locked while you have 0 minutes.</p>
+              <p class="shield-balance"><span class="num">0</span><span class="unit">minutes</span></p>
+              <p class="shield-copy">Win minutes in the arcade to open your apps again.</p>
+              <p class="shield-btn primary">Play Arcade (+10)</p>
+              <p class="shield-btn outline">Skill Challenge (+15)</p>
+              <p class="shield-foot">No internet &middot; No data collected<br>Turn it off in Settings any time</p>
+            </div>
+            <figcaption>Fig. 1. The shield as it appears over a blocked app when the balance is zero. A "Double or Nothing" button appears only when the balance is above zero.</figcaption>
+          </div>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       03 Privacy
+       ============================================================ -->
+  <section class="band" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+      <div class="privacy-grid">
+        <div>
+          <p class="kicker"><span class="kicker-no">03</span> Privacy</p>
+          <h2 id="privacy-title">It cannot go online. That is the point.</h2>
+          <p class="section-lead">Most free apps pay for themselves with ads or data. LockItAll has neither, because the app is not allowed to use the internet at all. That is a fact you can check in Android settings, not a promise.</p>
+          <blockquote class="privacy-plate">
+            <p class="mono-label amber">The app's privacy promise</p>
+            LockItAll works only on your phone. It does not collect data. It does not read your messages. It does not see what you type. It has no internet permission.
+          </blockquote>
+          <p class="site-note">This website is separate from the app. Sign-in and feedback here use Firebase. The app never connects to it, and it does not know this site exists.</p>
+        </div>
+
+        <div>
+          <h3 class="col-title">What the app never does</h3>
+          <ul class="never">
+            <li>No internet permission. It cannot go online.</li>
+            <li>No accounts, sign-up or payments inside the app.</li>
+            <li>No data collection, ads, analytics or trackers.</li>
+            <li>Does not read your messages or see what you type.</li>
+            <li>Does not block Settings, the phone dialer or emergency screens.</li>
+            <li>No device admin. Turn it off in Settings or uninstall it at any time.</li>
+            <li>No Accessibility service.</li>
+          </ul>
+        </div>
+      </div>
+
+      <table class="perms">
+        <caption class="mono-label">What you turn on during setup, and why</caption>
+        <thead>
+          <tr><th scope="col">Android permission</th><th scope="col">Why LockItAll asks for it</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Usage access</th>
+            <td>Lets the app see which app is on screen, so it knows when you open a blocked app. It cannot read messages or keystrokes.</td>
+          </tr>
+          <tr>
+            <th scope="row">Display over other apps</th>
+            <td>Lets the app draw the shield and the minutes timer on top of a blocked app.</td>
+          </tr>
+          <tr>
+            <th scope="row">Notifications <span class="tag">Optional</span></th>
+            <td>Shows a small ongoing notice so Android keeps the protection running.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       04 FAQ
+       ============================================================ -->
+  <section class="section" id="faq" aria-labelledby="faq-title">
+    <div class="wrap faq-grid">
+      <header class="faq-intro">
+        <p class="kicker"><span class="kicker-no">04</span> FAQ</p>
+        <h2 id="faq-title">Questions people ask before installing.</h2>
+        <p class="section-lead">Something not answered here? <a href="#feedback">Send a note to the builder</a>.</p>
+      </header>
+
+      <div class="faq">
+        <details>
+          <summary>Is it free?</summary>
+          <p>Yes. LockItAll is free while in beta. There are no purchases and no subscriptions.</p>
+        </details>
+        <details>
+          <summary>Does the app collect data?</summary>
+          <p>No. Your block list and your minutes stay in a private file on your phone. The app has no internet permission, so it cannot send anything anywhere.</p>
+        </details>
+        <details>
+          <summary>Why does this website have a sign-up?</summary>
+          <p>The sign-up is optional and only for this website. It lets you send feedback from your browser, and delete it again later. The Android app never asks you to sign in.</p>
+        </details>
+        <details>
+          <summary>How do minutes work?</summary>
+          <p>Win minutes in the arcade. Each minute of balance gives you one minute in a blocked app. The countdown runs only while a blocked app is on screen; it pauses on the home screen and in other apps. At zero, the shield appears.</p>
+        </details>
+        <details>
+          <summary>Where is the APK?</summary>
+          <p>On GitHub Releases: <a data-release href="https://github.com/kaflesaksham2-spec/lockitall/releases" rel="noopener">github.com/kaflesaksham2-spec/lockitall/releases</a>. Firebase Hosting does not serve APK files, so the download button points to GitHub.</p>
+        </details>
+        <details>
+          <summary>Which Android do I need?</summary>
+          <p>Android 8.0 (Oreo) or newer. The app is built for Android 16 (API 36).</p>
+        </details>
+        <details>
+          <summary>Will it drain my battery?</summary>
+          <p>LockItAll checks which app is open twice a second and pauses when the screen is off. It has no internet access, no ads and no background sync.</p>
+        </details>
+        <details>
+          <summary>How do I turn it off?</summary>
+          <p>Open LockItAll and remove apps from the block list, or turn off "Display over other apps" for LockItAll in Android Settings, or uninstall it. Settings, the dialer and emergency screens are never blocked.</p>
+        </details>
+        <details>
+          <summary>Why does Play Protect warn me?</summary>
+          <p>LockItAll is not on the Play Store. Play Protect often warns about new apps installed from a browser. Tap "More details" and then "Install anyway".</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       05 Feedback and account
+       ============================================================ -->
+  <section class="section section-feedback" id="feedback" aria-labelledby="feedback-title">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="kicker"><span class="kicker-no">05</span> Feedback</p>
+        <div>
+          <h2 id="feedback-title">Tell the builder what broke.</h2>
+          <p class="section-lead">A bug, a confusing screen, or an idea for the arcade. Your note goes to a private inbox that only the builder can read. A reply comes to the email you sign in with.</p>
+        </div>
+      </header>
+
+      <div class="feedback-grid">
+        <div class="feedback-info">
+          <h3 class="col-title">Prefer email?</h3>
+          <p>Write to <a href="mailto:kaflesaksham2@gmail.com?subject=LockItAll%20feedback">kaflesaksham2@gmail.com</a>. No account needed.</p>
+
+          <h3 class="col-title">What happens to your data</h3>
+          <ul class="data-list">
+            <li><strong>Sign-in.</strong> Your email address is kept in Firebase Authentication (Google) and used only to sign you in and reply to your feedback.</li>
+            <li><strong>Feedback.</strong> Notes are stored in a private Firestore collection. Only the builder can read them; you can read and delete your own.</li>
+            <li><strong>Deletion.</strong> "Delete account" at the bottom of the form removes your sign-in and every note you sent from this site.</li>
+            <li><strong>This site only.</strong> The Android app has no internet permission. None of this touches the app or your minutes.</li>
+          </ul>
+        </div>
+
+        <div class="panel account-panel" id="account">
+          <noscript>
+            <p class="msg msg-err">Sign-in needs JavaScript. You can still send feedback by email to <a href="mailto:kaflesaksham2@gmail.com">kaflesaksham2@gmail.com</a>.</p>
+          </noscript>
+
+          <p class="account-loading" id="auth-loading" role="status">Checking sign-in…</p>
+
+          <div id="auth-error" hidden>
+            <p class="msg msg-err" id="auth-error-text">Sign-in is not available right now. You can still send feedback by email to <a href="mailto:kaflesaksham2@gmail.com">kaflesaksham2@gmail.com</a>.</p>
+          </div>
+
+          <!-- Signed out -->
+          <div id="auth-signed-out" hidden>
+            <div class="tabs" role="tablist" aria-label="Account">
+              <button class="tab" type="button" role="tab" id="tab-signin" aria-selected="true" aria-controls="panel-signin">Sign in</button>
+              <button class="tab" type="button" role="tab" id="tab-signup" aria-selected="false" aria-controls="panel-signup" tabindex="-1">Create account</button>
+            </div>
+
+            <form id="panel-signin" class="form" role="tabpanel" aria-labelledby="tab-signin" novalidate>
+              <div class="field">
+                <label for="signin-email">Email</label>
+                <input type="email" id="signin-email" name="email" autocomplete="email" inputmode="email" required aria-describedby="signin-email-error">
+                <p class="field-error" id="signin-email-error" hidden></p>
+              </div>
+              <div class="field">
+                <label for="signin-password">Password</label>
+                <input type="password" id="signin-password" name="password" autocomplete="current-password" minlength="8" required aria-describedby="signin-password-error">
+                <p class="field-error" id="signin-password-error" hidden></p>
+              </div>
+              <p class="form-error" id="signin-error" role="alert" hidden></p>
+              <button class="btn btn-primary btn-block" type="submit" data-busy-text="Signing in…">Sign in</button>
+              <p class="form-aside"><button class="link-btn" type="button" id="forgot-password">Forgot password?</button></p>
+            </form>
+
+            <form id="panel-signup" class="form" role="tabpanel" aria-labelledby="tab-signup" novalidate hidden>
+              <div class="field">
+                <label for="signup-email">Email</label>
+                <input type="email" id="signup-email" name="email" autocomplete="email" inputmode="email" required aria-describedby="signup-email-error">
+                <p class="field-error" id="signup-email-error" hidden></p>
+              </div>
+              <div class="field">
+                <label for="signup-password">Password</label>
+                <input type="password" id="signup-password" name="password" autocomplete="new-password" minlength="8" required aria-describedby="signup-password-hint signup-password-error">
+                <p class="hint" id="signup-password-hint">At least 8 characters.</p>
+                <p class="field-error" id="signup-password-error" hidden></p>
+              </div>
+              <p class="form-error" id="signup-error" role="alert" hidden></p>
+              <button class="btn btn-primary btn-block" type="submit" data-busy-text="Creating account…">Create account</button>
+              <p class="form-aside">Already have an account? <button class="link-btn" type="button" data-switch-tab="signin">Sign in</button></p>
+            </form>
+
+            <p class="or" aria-hidden="true">or</p>
+
+            <button class="btn btn-google btn-block" type="button" id="google-button" data-busy-text="Opening Google…">
+              <svg class="icon icon-google" aria-hidden="true"><use href="#i-google"/></svg>
+              <span>Continue with Google</span>
+            </button>
+          </div>
+
+          <!-- Signed in -->
+          <div id="auth-signed-in" hidden>
+            <div class="account-row">
+              <p class="account-who"><span class="mono-label dim">Signed in as</span><strong id="account-email"></strong></p>
+              <button class="link-btn" type="button" id="sign-out">Sign out</button>
+            </div>
+
+            <form id="feedback-form" class="form" novalidate>
+              <fieldset class="field field-topics">
+                <legend>What is it about?</legend>
+                <div class="segmented">
+                  <label><input type="radio" name="topic" value="bug" checked><span>Bug</span></label>
+                  <label><input type="radio" name="topic" value="idea"><span>Idea</span></label>
+                  <label><input type="radio" name="topic" value="other"><span>Other</span></label>
+                </div>
+              </fieldset>
+              <div class="field">
+                <div class="label-row">
+                  <label for="feedback-message">Your message</label>
+                  <span class="counter" id="message-counter" aria-hidden="true">0 / 2000</span>
+                </div>
+                <textarea id="feedback-message" name="message" rows="5" minlength="5" maxlength="2000" required aria-describedby="feedback-message-hint feedback-message-error"></textarea>
+                <p class="hint" id="feedback-message-hint">What happened, what you expected, and which phone you use is a good start.</p>
+                <p class="field-error" id="feedback-message-error" hidden></p>
+              </div>
+              <p class="form-error" id="feedback-error" role="alert" hidden></p>
+              <button class="btn btn-primary btn-block" type="submit" data-busy-text="Sending…">Send feedback</button>
+            </form>
+
+            <div id="delete-zone" class="account-danger">
+              <p class="danger-text">Done with your account? This removes your sign-in and all notes you sent.</p>
+              <button class="link-btn danger" type="button" id="delete-open">Delete account</button>
+            </div>
+            <div id="delete-confirm" class="confirm" hidden>
+              <p><strong>Delete your account?</strong> Your sign-in and every note you sent from this site will be removed. This cannot be undone.</p>
+              <p class="form-error" id="delete-error" role="alert" hidden></p>
+              <div class="confirm-actions">
+                <button class="btn btn-danger" type="button" id="delete-confirm-button" data-busy-text="Deleting…">Delete account</button>
+                <button class="btn btn-ghost" type="button" id="delete-cancel">Cancel</button>
+              </div>
+            </div>
+          </div>
+
+          <p class="msg" id="account-message" role="status" aria-live="polite" hidden></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="LockItAll, back to top">
+          <svg class="brand-mark" viewBox="0 0 96 96" aria-hidden="true"><use href="#logo-mark"/></svg>
+          <span class="brand-name">LockItAll</span>
+        </a>
+        <p>Lock the apps that steal your time. Win your minutes back in the arcade.</p>
+      </div>
+      <nav aria-label="Page sections">
+        <p class="mono-label">On this page</p>
+        <ul>
+          <li><a href="#install">Install</a></li>
+          <li><a href="#arcade">The arcade</a></li>
+          <li><a href="#privacy">Privacy</a></li>
+          <li><a href="#faq">FAQ</a></li>
+          <li><a href="#feedback">Feedback</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="The app">
+        <p class="mono-label">The app</p>
+        <ul>
+          <li><a data-apk href="https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.0/LockItAll-v1.apk" rel="noopener">Download APK</a></li>
+          <li><a data-release href="https://github.com/kaflesaksham2-spec/lockitall/releases" rel="noopener">GitHub Releases</a></li>
+          <li><a href="#privacy">Privacy</a></li>
+        </ul>
+      </nav>
+      <div>
+        <p class="mono-label">Contact</p>
+        <ul>
+          <li><a href="mailto:kaflesaksham2@gmail.com?subject=LockItAll%20feedback">kaflesaksham2@gmail.com</a></li>
+          <li><a href="https://github.com/kaflesaksham2-spec/lockitall" rel="noopener">GitHub</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>Built by one 17-year-old in Nepal. Free while in beta.</p>
+      <p class="footer-fine">The Android app has no internet permission. This site uses Firebase for sign-in and feedback. Type: Barlow Condensed (OFL).</p>
+    </div>
+  </div>
+</footer>
+
+<script src="app.js?v=2" defer></script>
+<script type="module" src="account.js?v=2"></script>
+</body>
+</html>

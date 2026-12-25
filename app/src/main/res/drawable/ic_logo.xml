@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Shield: ink body, amber edge -->
+    <path
+        android:fillColor="#15160F"
+        android:pathData="M48,8 L82,20 V46 C82,67 67,82 48,88 C29,82 14,67 14,46 V20 Z"
+        android:strokeColor="#FFB31A"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5" />
+    <!-- Lightning bolt: the win -->
+    <path
+        android:fillColor="#FFB31A"
+        android:pathData="M52,24 L31,52 H44 L39,73 L63,43 H49 Z"
+        android:strokeColor="#FFB31A"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
+</vector>

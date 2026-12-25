@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Dark arcade cabinet base theme. The app UI itself is built with Compose;
+      the overlay shield uses plain Android views (fast to inflate on any phone).
+    -->
+    <style name="Theme.LockItAll" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:colorBackground">@color/ink</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">@color/amber</item>
+        <item name="android:textColorPrimary">@color/paper</item>
+        <item name="android:textColorSecondary">@color/muted</item>
+    </style>
+
+    <!-- Theme for views drawn in the overlay window (the shield and the timer). -->
+    <style name="Theme.LockItAll.Shield" parent="Theme.LockItAll">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>

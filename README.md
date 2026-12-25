@@ -131,8 +131,6 @@ Firebase Hosting refuses `.apk` files, so the APK lives on GitHub. The repo alre
 
 To ship a new build, either replace the asset on the `v1.0` release, or raise `tag` in `public/app.js` (and the `data-apk` links in `public/index.html`) to a new tag, build the APK, publish a release with that tag, and upload `LockItAll-v1.apk` to it. Then redeploy hosting with `firebase deploy --only hosting`.
 
-There is also an older release tagged `v1` with a pre-account APK. It is not linked from the site. Delete it when you no longer need it: https://github.com/kaflesaksham2-spec/lockitall/releases
-
 ---
 
 ## Milestone 3 - Website on Firebase Hosting

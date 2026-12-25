@@ -127,15 +127,11 @@ The signed file is `LockItAll-v1.apk` in the project folder (versionCode 1, vers
 
 Firebase Hosting refuses `.apk` files, so the APK lives on GitHub. The repo already exists: https://github.com/kaflesaksham2-spec/lockitall. The website's download buttons already point to the release asset `LockItAll-v1.apk` on tag `v1.0` (set in `public/app.js`).
 
-**The v1.0 release is not published yet.** Until it is, the download buttons send visitors to the GitHub releases page with a note. To publish it:
+**The v1.0 release is published.** https://github.com/kaflesaksham2-spec/lockitall/releases/tag/v1.0 has the asset `LockItAll-v1.apk` (13,778,145 bytes). The site's download buttons point to it directly, and the check in `public/app.js` finds the release, so the buttons keep the direct link.
 
-1. Open https://github.com/kaflesaksham2-spec/lockitall/releases and click **Draft a new release**.
-2. Click **Choose a tag**, type `v1.0`, click **Create new tag: v1.0 on publish**.
-3. Release title: `LockItAll v1.0`.
-4. Click **Attach binaries by dropping them here or selecting them** and pick `C:\Users\nepod\Desktop\PROJECTS\lockitall\LockItAll-v1.apk`.
-5. Click **Publish release**.
+To ship a new build, either replace the asset on the `v1.0` release, or raise `tag` in `public/app.js` (and the `data-apk` links in `public/index.html`) to a new tag, build the APK, publish a release with that tag, and upload `LockItAll-v1.apk` to it. Then redeploy hosting with `firebase deploy --only hosting`.
 
-After publishing, the download button on the site works as-is. Nothing else to change. No redeploy needed, but you can run `firebase deploy --only hosting` to refresh the GitHub status check.
+There is also an older release tagged `v1` with a pre-account APK. It is not linked from the site. Delete it when you no longer need it: https://github.com/kaflesaksham2-spec/lockitall/releases
 
 ---
 

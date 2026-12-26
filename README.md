@@ -20,8 +20,8 @@ Free Android screen-time blocker. Lock chosen apps, then earn scrn points with r
 | `app/google-services.json` | Firebase config for the Android app (package `com.lockitall.app`). Not in git. Get it again with `firebase apps:sdkconfig android 1:537534140568:android:0eec675674ab4bf9f040ed -o app/google-services.json` |
 | `lockitall-release.jks` | Release signing keystore - **keep private, back it up** (not in git) |
 | `keystore.properties` | Passwords for the keystore - **keep private** (not in git) |
-| `LockItAll-v1.4.apk` | Signed release APK (upload this to GitHub Releases; not in git) |
-| `LockItAll-v1.4-debug.apk` | Debug APK for USB install (not in git) |
+| `LockItAll-v1.5.apk` | Signed release APK (upload this to GitHub Releases; not in git) |
+| `LockItAll-v1.5-debug.apk` | Debug APK for USB install (not in git) |
 
 Never commit `keystore.properties`, `*.jks`, `local.properties`, `.firebase/`, `app/google-services.json` or APK files. They are listed in `.gitignore`.
 
@@ -47,7 +47,7 @@ The SDK was installed to `C:\Users\nepod\AppData\Local\Android\Sdk`, so adb is h
 cd C:\Users\nepod\Desktop\PROJECTS\lockitall
 set PATH=C:\Users\nepod\AppData\Local\Android\Sdk\platform-tools;%PATH%
 adb devices
-adb install -r LockItAll-v1.4-debug.apk
+adb install -r LockItAll-v1.5-debug.apk
 ```
 
 `adb devices` must list your phone with the word `device`. If it says `unauthorized`, check the phone screen and tap **Allow**.
@@ -59,7 +59,7 @@ cd C:\Users\nepod\Desktop\PROJECTS\lockitall
 gradlew.bat assembleDebug
 ```
 
-Or open the folder in Android Studio and press the green Run button. The debug APK appears at `app\build\outputs\apk\debug\app-debug.apk` (copy it over `LockItAll-v1.4-debug.apk` if you want).
+Or open the folder in Android Studio and press the green Run button. The debug APK appears at `app\build\outputs\apk\debug\app-debug.apk` (copy it over `LockItAll-v1.5-debug.apk` if you want).
 
 Optional: with a phone connected by USB (or an emulator running), `gradlew.bat connectedDebugAndroidTest` runs a small test that checks Target Tap (win = +1 minute, timeout = no change).
 
@@ -131,16 +131,16 @@ Optional: with a phone connected by USB (or an emulator running), `gradlew.bat c
 ```bat
 cd C:\Users\nepod\Desktop\PROJECTS\lockitall
 gradlew.bat assembleRelease
-copy app\build\outputs\apk\release\app-release.apk LockItAll-v1.4.apk
+copy app\build\outputs\apk\release\app-release.apk LockItAll-v1.5.apk
 ```
 
-The signed file is `LockItAll-v1.4.apk` in the project folder (versionCode 5, versionName "1.4"). Photo checks call the Cloudflare Worker proxy in `workers/groq-proxy` (URL from `PHOTO_CHECK_URL` in `local.properties`). The app sends the signed-in user's Firebase ID token. The Worker verifies the token, rate-limits each user, and forwards the request to Groq with `GROQ_API_KEY` stored as a Worker secret. Without a URL or sign-in, the AI check is skipped and only the on-phone check runs. `local.properties` is not committed.
+The signed file is `LockItAll-v1.5.apk` in the project folder (versionCode 6, versionName "1.5"). Photo checks call the Cloudflare Worker proxy in `workers/groq-proxy` (URL from `PHOTO_CHECK_URL` in `local.properties`). The app sends the signed-in user's Firebase ID token. The Worker verifies the token, rate-limits each user, and forwards the request to Groq with `GROQ_API_KEY` stored as a Worker secret. Without a URL or sign-in, the AI check is skipped and only the on-phone check runs. `local.properties` is not committed.
 
 ### Put the APK on GitHub Releases
 
-Firebase Hosting refuses `.apk` files, so the APK lives on GitHub. The repo already exists: https://github.com/kaflesaksham2-spec/lockitall. The website's download buttons point to the release asset `LockItAll-v1.4.apk` on tag `v1.4` (set in `public/app.js`).
+Firebase Hosting refuses `.apk` files, so the APK lives on GitHub. The repo already exists: https://github.com/kaflesaksham2-spec/lockitall. The website's download buttons point to the release asset `LockItAll-v1.5.apk` on tag `v1.5` (set in `public/app.js`).
 
-**The v1.4 release is published.** https://github.com/kaflesaksham2-spec/lockitall/releases/tag/v1.4 has the asset `LockItAll-v1.4.apk` (80,522,221 bytes, SHA-256 `1f4965f824360f621227b305441b28d988fb9d6a9b0f66f83a406fe0b6e956f9`). The site's download buttons point to it directly, and the check in `public/app.js` finds the release, so the buttons keep the direct link.
+**The v1.5 release is published.** https://github.com/kaflesaksham2-spec/lockitall/releases/tag/v1.5 has the asset `LockItAll-v1.5.apk` (80,522,221 bytes, SHA-256 `3fcd46899919911b2bb24534805b8670f169381b8dbcf0f622ae691c7b40e924`). The site's download buttons point to it directly, and the check in `public/app.js` finds the release, so the buttons keep the direct link.
 
 To ship a new build, raise `versionCode` and `versionName` in `app/build.gradle.kts`, raise `tag` and `apkName` in `public/app.js` and the `data-apk` links in `public/index.html`, update `public/latest.json`, build the APK, publish a release with that tag, and upload the APK to it. Then redeploy hosting with `firebase deploy --only hosting` and deploy rules with `firebase deploy --only firestore:rules` if rules changed.
 

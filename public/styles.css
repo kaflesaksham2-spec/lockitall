@@ -143,7 +143,7 @@ img, svg { display: block; }
 .nav-toggle {
   display: none; align-items: center; gap: 9px;
   background: none; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-  color: var(--paper); padding: 8px 12px; min-height: 40px; cursor: pointer;
+  color: var(--paper); padding: 8px 12px; min-height: 44px; cursor: pointer;
   font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase;
 }
 .nav-toggle-bar { position: relative; width: 16px; height: 2px; background: currentColor; display: block; }
@@ -342,6 +342,25 @@ img, svg { display: block; }
   content: ""; position: absolute; left: 0; top: 8px; width: 7px; height: 2px; background: var(--amber);
 }
 .first-run-list strong { color: var(--paper); font-weight: 600; }
+
+/* Release trust details */
+.release-facts { margin-top: 20px; }
+.release-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.release-head a { font-size: 0.88rem; }
+.release-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin: 0; }
+.release-grid div { min-width: 0; }
+.release-grid dt { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.release-grid dd { margin: 0; color: var(--paper); font-size: 0.95rem; overflow-wrap: anywhere; }
+.release-hash { grid-column: 1 / -1; }
+.release-grid .hash { font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.6; color: var(--amber); }
+.release-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.release-actions .btn { min-height: 44px; font-size: 1rem; padding: 0 18px; }
+.release-note { margin: 16px 0 0; color: var(--muted); font-size: 0.9rem; }
+.release-note strong { color: var(--paper); font-weight: 600; }
+.release-changes-label { margin-top: 18px; color: var(--amber); }
+.release-changes { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.release-changes li { position: relative; padding-left: 16px; color: var(--muted); font-size: 0.9rem; }
+.release-changes li::before { content: ""; position: absolute; left: 0; top: 0.7em; width: 6px; height: 2px; background: var(--amber); }
 
 /* ---------- The arcade ---------- */
 
@@ -666,6 +685,7 @@ img, svg { display: block; }
   .facts li { font-size: 0.64rem; padding-top: 12px; padding-bottom: 12px; }
 
   .steps { grid-template-columns: 1fr; }
+  .release-grid { grid-template-columns: 1fr; }
   .step, .step:first-child, .step:last-child { padding: 22px 0 26px; }
   .step + .step { border-left: 0; }
   .step-top { margin-bottom: 14px; }

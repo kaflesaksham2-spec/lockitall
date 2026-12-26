@@ -16,9 +16,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Keeps the signed-in user's minutes and block list in their private Firestore
- * record (users/{uid}). On sign-in the phone takes the saved values; after
- * that every change on the phone is written back.
+ * Keeps the signed-in user's scrn points, screen time and block list in their
+ * private Firestore record (users/{uid}). On sign-in the phone takes the saved
+ * values; after that every change on the phone is written back.
  */
 object SyncManager {
 
@@ -41,6 +41,8 @@ object SyncManager {
     private fun record(uid: String) =
         FirebaseFirestore.getInstance().collection("users").document(uid)
 
+    private data class State(val tokens: Int, val screenMinutes: Int, val blocked: Set<String>)
+
     private suspend fun syncUser(app: Context, uid: String) {
         val ref = record(uid)
         val snap = try {
@@ -48,37 +50,66 @@ object SyncManager {
         } catch (_: Exception) {
             return // Offline or failed: keep working from the phone only.
         }
-        var pushed: Pair<Int, Set<String>>
+        var pushed: State
         if (snap.exists()) {
-            val remoteMinutes = (snap.getLong("minutes") ?: 0L).toInt().coerceAtLeast(0)
+            val remoteTokens = when {
+                snap.contains("tokens") -> (snap.getLong("tokens") ?: 0L).toInt().coerceAtLeast(0)
+                // Old record: the balance was saved in whole minutes.
+                snap.contains("minutes") -> (snap.getLong("minutes") ?: 0L).toInt().coerceAtLeast(0) *
+                    MinutesRepo.TOKENS_PER_MINUTE
+                else -> 0
+            }
+            val remoteScreen = (snap.getLong("screenMinutes") ?: 0L).toInt().coerceAtLeast(0)
             val remoteBlocked = (snap.get("blockedApps") as? List<*>)
                 ?.filterIsInstance<String>()?.toSet() ?: emptySet()
-            pushed = remoteMinutes to remoteBlocked
-            if (remoteMinutes != MinutesRepo.minutes.value) MinutesRepo.setMinutes(remoteMinutes)
+            pushed = State(remoteTokens, remoteScreen, remoteBlocked)
+            if (remoteTokens != MinutesRepo.tokens.value) MinutesRepo.setTokens(remoteTokens)
+            if (remoteScreen != MinutesRepo.screenMinutes.value) MinutesRepo.setScreenMinutes(remoteScreen)
             app.dataStore.edit { it[Keys.BLOCKED] = remoteBlocked }
+            if (!snap.contains("tokens") || !snap.contains("screenMinutes")) {
+                writeState(ref, State(remoteTokens, remoteScreen, remoteBlocked))
+            }
         } else {
-            val minutes = MinutesRepo.minutes.value
+            val tokens = MinutesRepo.tokens.value
+            val screen = MinutesRepo.screenMinutes.value
             val blocked = app.dataStore.data.first()[Keys.BLOCKED] ?: emptySet()
-            pushed = minutes to blocked
-            ref.set(data(minutes, blocked))
+            pushed = State(tokens, screen, blocked)
+            writeState(ref, pushed)
         }
 
         // Push later changes from the phone, a moment after they settle.
         combine(
-            MinutesRepo.minutes,
+            MinutesRepo.tokens,
+            MinutesRepo.screenMinutes,
             app.dataStore.data.map { it[Keys.BLOCKED] ?: emptySet() }
-        ) { minutes, blocked -> minutes to blocked }
+        ) { tokens, screen, blocked -> State(tokens, screen, blocked) }
             .debounce(700)
             .collect { current ->
                 if (current != pushed) {
-                    ref.set(data(current.first, current.second))
+                    writeState(ref, current)
                     pushed = current
                 }
             }
     }
 
-    private fun data(minutes: Int, blocked: Set<String>): Map<String, Any> = mapOf(
-        "minutes" to minutes.coerceAtLeast(0),
+    private suspend fun writeState(ref: com.google.firebase.firestore.DocumentReference, state: State) {
+        try {
+            ref.set(data(state)).await()
+        } catch (_: Exception) {
+            // Older security rules do not allow screenMinutes yet. Keep account sync working.
+            runCatching { ref.set(legacyData(state.tokens, state.blocked)).await() }
+        }
+    }
+
+    private fun data(state: State): Map<String, Any> = mapOf(
+        "tokens" to state.tokens.coerceAtLeast(0),
+        "screenMinutes" to state.screenMinutes.coerceAtLeast(0),
+        "blockedApps" to state.blocked.sorted(),
+        "updatedAt" to FieldValue.serverTimestamp()
+    )
+
+    private fun legacyData(tokens: Int, blocked: Set<String>): Map<String, Any> = mapOf(
+        "tokens" to tokens.coerceAtLeast(0),
         "blockedApps" to blocked.sorted(),
         "updatedAt" to FieldValue.serverTimestamp()
     )

@@ -1,0 +1,9 @@
+name = "lockitall-photo"
+main = "src/index.js"
+compatibility_date = "2026-12-26"
+workers_dev = true
+preview_urls = false
+
+[vars]
+FIREBASE_PROJECT_ID = "lockitall"
+FIREBASE_PROJECT_NUMBER = "537534140568"

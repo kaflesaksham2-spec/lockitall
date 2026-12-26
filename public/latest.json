@@ -1,0 +1,16 @@
+{
+  "version": "1.3",
+  "versionCode": 4,
+  "apkUrl": "https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.3/LockItAll-v1.3.apk",
+  "sha256": "99aecaf1e5546c6ac277ab6db23893fb2d786ead46e30ba8ee7ef0ba7ff68954",
+  "sizeBytes": 80489453,
+  "minAndroid": "8.0",
+  "publishedAt": "2026-12-26",
+  "changelog": [
+    "New chance games: Blackjack, Mines, Dice and Crash.",
+    "Chance games use only scrn points, are for users 13 and older, and start at 50 scrn points.",
+    "Photo checks use the LockItAll proxy, so the Groq key is not in the APK.",
+    "Balance is capped at 1,000,000 scrn points.",
+    "Includes 1.2: Convert tab, straight-body push-up check, goals and update banner."
+  ]
+}

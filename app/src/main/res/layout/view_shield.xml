@@ -40,7 +40,7 @@
             android:layout_marginTop="20dp"
             android:fontFamily="@font/barlow_condensed_bold"
             android:gravity="center"
-            android:text="You are out of minutes"
+            android:text="You are out of screen time"
             android:textColor="@color/paper"
             android:textSize="34sp" />
 
@@ -71,7 +71,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/barlow_condensed_bold"
-                android:text="0 minutes"
+                android:text="0 scrn points"
                 android:textColor="@color/amber"
                 android:textSize="26sp" />
         </LinearLayout>
@@ -81,7 +81,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:gravity="center"
-            android:text="Win minutes in the arcade to open your apps again."
+            android:text="Do a habit task or win in the arcade, then convert scrn points to screen time. 10 scrn points = 1 minute."
             android:textColor="@color/muted"
             android:textSize="14sp" />
 
@@ -99,7 +99,7 @@
             android:minHeight="58dp"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
-            android:text="Play Arcade (+10)"
+            android:text="Habits: earn scrn points"
             android:textColor="@color/on_amber"
             android:textSize="19sp" />
 
@@ -117,7 +117,7 @@
             android:minHeight="58dp"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
-            android:text="Skill Challenge (+15)"
+            android:text="Convert scrn points to screen time"
             android:textColor="@color/amber"
             android:textSize="19sp" />
 
@@ -135,7 +135,7 @@
             android:minHeight="54dp"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
-            android:text="Double or Nothing"
+            android:text="Chance games (13+)"
             android:textColor="@color/paper"
             android:textSize="19sp"
             android:visibility="gone" />
@@ -147,7 +147,7 @@
             android:fontFamily="monospace"
             android:gravity="center"
             android:lineSpacingExtra="3dp"
-                            android:text="Your minutes and block list sync to your account.\nYou can turn LockItAll off in Settings or uninstall it at any time."
+                            android:text="Your scrn points and block list sync to your account.\nProof photos are checked on your phone and sent to Groq's API.\nYou can turn LockItAll off in Settings or uninstall it at any time."
             android:textColor="@color/faint"
             android:textSize="10sp" />
     </LinearLayout>

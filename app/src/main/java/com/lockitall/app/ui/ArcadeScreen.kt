@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lockitall.app.data.MinutesRepo
@@ -67,7 +68,7 @@ private val ARCADE_TABS = listOf("Minigames", "Skill", "Chance")
 
 @Composable
 fun ArcadeScreen(
-    minutes: Int,
+    tokens: Int,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     age13: Boolean,
@@ -108,7 +109,7 @@ fun ArcadeScreen(
         when (selectedTab) {
             1 -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(
-                    text = "PRECISION AND TIMING · WIN +15 MINUTES",
+                    text = "SKILL CHALLENGE · WIN +80 scrn points (8 MIN)",
                     color = Muted,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -117,13 +118,13 @@ fun ArcadeScreen(
                 Spacer(Modifier.height(10.dp))
                 StopBarGame(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onEarn = { MinutesRepo.add(it) }
+                    onEarn = { MinutesRepo.addTokens(it) }
                 )
             }
-            2 -> ChanceTab(minutes = minutes, age13 = age13, onAgeChange = onAgeChange)
+            2 -> ChanceTab(tokens = tokens, age13 = age13, onAgeChange = onAgeChange)
             else -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(
-                    text = "QUICK REFLEX · WIN +10 MINUTES",
+                    text = "ARCADE MINIGAME · WIN +60 scrn points (6 MIN)",
                     color = Muted,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -132,7 +133,7 @@ fun ArcadeScreen(
                 Spacer(Modifier.height(10.dp))
                 TargetTapGame(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onEarn = { MinutesRepo.add(it) }
+                    onEarn = { MinutesRepo.addTokens(it) }
                 )
             }
         }
@@ -209,9 +210,9 @@ private fun GameIntro(
 // TAB 1: Target Tap (reflex, +10 minutes)
 // ---------------------------------------------------------------------------
 
-private const val TAP_TARGETS = 10
-private const val TAP_GAME_MS = 10_000L
-private const val TAP_REWARD = 10
+private const val TAP_TARGETS = 12
+private const val TAP_GAME_MS = 9_000L
+private const val TAP_REWARD = 60
 
 private enum class TapPhase { IDLE, PLAYING, WON, LOST }
 
@@ -258,13 +259,13 @@ fun TargetTapGame(modifier: Modifier = Modifier, onEarn: (Int) -> Unit) {
             GameIntro(
                 number = "GAME 01",
                 title = "TARGET TAP",
-                rules = "Tap 10 targets in 10 seconds. Each target jumps to a new spot.",
-                reward = "Win: +10 minutes   ·   Lose: nothing",
+                rules = "Tap 12 smaller targets in 9 seconds. Each target jumps to a new spot.",
+                reward = "Win: +60 scrn points (6 minutes)   ·   Lose: nothing",
                 onStart = { start() }
             )
         } else {
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val targetSize = 86.dp
+                val targetSize = 68.dp
                 val hudHeight = 96.dp
                 val maxX = (maxWidth - targetSize).coerceAtLeast(0.dp)
                 val maxY = (maxHeight - targetSize - hudHeight).coerceAtLeast(0.dp)
@@ -294,7 +295,7 @@ fun TargetTapGame(modifier: Modifier = Modifier, onEarn: (Int) -> Unit) {
                             lineHeight = 30.sp
                         )
                     }
-                    Tag("+$TAP_REWARD MIN", WinGreen)
+                    Tag("+$TAP_REWARD scrn points", WinGreen)
                 }
 
                 // Time bar under the HUD.
@@ -360,10 +361,10 @@ fun TargetTapGame(modifier: Modifier = Modifier, onEarn: (Int) -> Unit) {
                         ResultPanel(
                             won = phase == TapPhase.WON,
                             headline = if (phase == TapPhase.WON) "YOU WIN!" else "TIME'S UP",
-                            title = if (phase == TapPhase.WON) "+10 minutes added"
+                            title = if (phase == TapPhase.WON) "+60 scrn points added"
                             else "You tapped $hits of $TAP_TARGETS",
-                            detail = if (phase == TapPhase.WON) "Your balance went up by 10 minutes."
-                            else "No minutes lost. Try again!",
+                            detail = if (phase == TapPhase.WON) "Your balance went up by 60 scrn points (6 minutes)."
+                            else "No scrn points lost. Try again!",
                             buttonText = "Play again",
                             onButton = { start() }
                         )
@@ -378,10 +379,10 @@ fun TargetTapGame(modifier: Modifier = Modifier, onEarn: (Int) -> Unit) {
 // TAB 2: Stop the Bar (precision and timing, +15 minutes)
 // ---------------------------------------------------------------------------
 
-private const val BAR_TRIES = 3
-private const val BAR_REQUIRED_WINS = 2
-private const val BAR_REWARD = 15
-private val BAR_ZONE_WIDTHS = floatArrayOf(0.26f, 0.20f, 0.15f)
+private const val BAR_TRIES = 4
+private const val BAR_REQUIRED_WINS = 3
+private const val BAR_REWARD = 80
+private val BAR_ZONE_WIDTHS = floatArrayOf(0.18f, 0.14f, 0.11f, 0.08f)
 private const val BAR_MIN_POS = 0.06f
 private const val BAR_MAX_POS = 0.94f
 
@@ -435,7 +436,7 @@ fun StopBarGame(modifier: Modifier = Modifier, onEarn: (Int) -> Unit) {
             BarPhase.RUNNING -> {
                 val startNanos = withFrameNanos { it }
                 // Each try is a little faster. The green zone also gets smaller.
-                val period = 1.75f - 0.18f * tryIndex
+                val period = 1.45f - 0.12f * tryIndex
                 while (true) {
                     val now = withFrameNanos { it }
                     val t = (now - startNanos) / 1_000_000_000f
@@ -457,8 +458,8 @@ fun StopBarGame(modifier: Modifier = Modifier, onEarn: (Int) -> Unit) {
             GameIntro(
                 number = "GAME 02",
                 title = "STOP THE BAR",
-                rules = "A bar slides left and right. Tap STOP when the bar is inside the green zone. Win 2 out of 3 tries. The green zone gets smaller each try.",
-                reward = "Win: +15 minutes   ·   Lose: try again, no cost",
+                rules = "A bar slides left and right. Tap STOP when the bar is inside the green zone. Win 3 out of 4 tries. The green zone shrinks and the bar speeds up each try.",
+                reward = "Win: +80 scrn points (8 minutes)   ·   Lose: try again, no cost",
                 onStart = { restart() }
             )
         } else {
@@ -575,10 +576,10 @@ fun StopBarGame(modifier: Modifier = Modifier, onEarn: (Int) -> Unit) {
                 ResultPanel(
                     won = phase == BarPhase.WON,
                     headline = if (phase == BarPhase.WON) "YOU WIN!" else "SO CLOSE",
-                    title = if (phase == BarPhase.WON) "+15 minutes added"
+                    title = if (phase == BarPhase.WON) "+80 scrn points added"
                     else "You won $wins of $BAR_TRIES tries",
-                    detail = if (phase == BarPhase.WON) "Your balance went up by 15 minutes."
-                    else "No minutes lost. Try again — it costs nothing.",
+                    detail = if (phase == BarPhase.WON) "Your balance went up by 80 scrn points (8 minutes)."
+                    else "No scrn points lost. Try again — it costs nothing.",
                     buttonText = "Play again",
                     onButton = { restart() }
                 )
@@ -610,7 +611,7 @@ private fun ArcadeSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
 }
 
 @Composable
-fun ChanceTab(minutes: Int, age13: Boolean, onAgeChange: (Boolean) -> Unit) {
+fun ChanceTab(tokens: Int, age13: Boolean, onAgeChange: (Boolean) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -658,7 +659,7 @@ fun ChanceTab(minutes: Int, age13: Boolean, onAgeChange: (Boolean) -> Unit) {
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Chance games are only for users 13 and older. Confirm your age to see Double or Nothing and High Stakes Mode.",
+                        text = "Chance games are only for users 13 and older. Confirm your age to see Blackjack, Mines, Dice, Crash, Double or Nothing and High Stakes Mode.",
                         color = Muted,
                         fontSize = 14.sp,
                         lineHeight = 20.sp
@@ -687,25 +688,35 @@ fun ChanceTab(minutes: Int, age13: Boolean, onAgeChange: (Boolean) -> Unit) {
                 ArcadeSwitch(checked = true, onCheckedChange = { if (!it) onAgeChange(false) })
             }
             Spacer(Modifier.height(12.dp))
-            DoubleOrNothingCard(minutes = minutes)
+            BlackjackCard(tokens = tokens)
             Spacer(Modifier.height(16.dp))
-            HighStakesCard(minutes = minutes)
+            MinesCard(tokens = tokens)
+            Spacer(Modifier.height(16.dp))
+            DiceCard(tokens = tokens)
+            Spacer(Modifier.height(16.dp))
+            CrashCard(tokens = tokens)
+            Spacer(Modifier.height(16.dp))
+            DoubleOrNothingCard(tokens = tokens)
+            Spacer(Modifier.height(16.dp))
+            HighStakesCard(tokens = tokens)
             Spacer(Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun DoubleOrNothingCard(minutes: Int) {
-    var wager by remember { mutableIntStateOf(5) }
+private fun DoubleOrNothingCard(tokens: Int) {
+    var wager by remember { mutableIntStateOf(50) }
     var result by remember { mutableStateOf<ChanceResult?>(null) }
-    val can5 = minutes >= 5
-    val can10 = minutes >= 10
-    val wagerOk = (wager == 5 && can5) || (wager == 10 && can10)
+    val can50 = tokens >= 50
+    val can100 = tokens >= 100
+    val can200 = tokens >= 200
+    val wagerOk = (wager == 50 && can50) || (wager == 100 && can100) || (wager == 200 && can200)
 
-    // If the balance dropped below the chosen wager, fall back to 5.
-    LaunchedEffect(minutes) {
-        if (wager == 10 && !can10) wager = 5
+    // If the balance dropped below the chosen wager, fall back to a smaller one.
+    LaunchedEffect(tokens) {
+        if (wager == 200 && !can200) wager = if (can100) 100 else 50
+        if (wager == 100 && !can100) wager = 50
     }
 
     Surface(
@@ -747,7 +758,7 @@ private fun DoubleOrNothingCard(minutes: Int) {
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Pick 5 or 10 minutes from your balance. Win chance is 45% on every play.",
+                    text = "Pick 50, 100 or 200 scrn points from your balance. Win chance is 45% on every play. 10 scrn points = 1 minute.",
                     color = Muted,
                     fontSize = 14.sp,
                     lineHeight = 20.sp
@@ -755,33 +766,40 @@ private fun DoubleOrNothingCard(minutes: Int) {
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     WagerOption(
-                        label = "5 min",
-                        selected = wager == 5,
-                        enabled = can5,
-                        onClick = { wager = 5 },
+                        label = "50 scrn points",
+                        selected = wager == 50,
+                        enabled = can50,
+                        onClick = { wager = 50 },
                         modifier = Modifier.weight(1f)
                     )
                     WagerOption(
-                        label = "10 min",
-                        selected = wager == 10,
-                        enabled = can10,
-                        onClick = { wager = 10 },
+                        label = "100 scrn points",
+                        selected = wager == 100,
+                        enabled = can100,
+                        onClick = { wager = 100 },
+                        modifier = Modifier.weight(1f)
+                    )
+                    WagerOption(
+                        label = "200 scrn points",
+                        selected = wager == 200,
+                        enabled = can200,
+                        onClick = { wager = 200 },
                         modifier = Modifier.weight(1f)
                     )
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = "If you win: +$wager minutes (you get double your wager back).\nIf you lose: -$wager minutes.",
+                    text = "If you win: +$wager scrn points (you get double your wager back).\nIf you lose: -$wager scrn points.",
                     color = Paper,
                     fontSize = 14.sp,
                     lineHeight = 20.sp
                 )
                 Spacer(Modifier.height(8.dp))
-                Text("Your balance: $minutes minutes.", color = Muted, fontSize = 13.sp)
-                if (!can5) {
+                Text("Your balance: $tokens scrn points (${tokens / 10} min).", color = Muted, fontSize = 13.sp)
+                if (!can50) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "You need at least 5 minutes to play. Win some in Minigames or Skill first.",
+                        text = "You need at least 50 scrn points to play. Earn some in Habits or Arcade first.",
                         color = Vermilion,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
@@ -793,13 +811,13 @@ private fun DoubleOrNothingCard(minutes: Int) {
                         if (wagerOk) {
                             val won = Random.nextInt(100) < 45
                             val delta = if (won) wager else -wager
-                            MinutesRepo.add(delta)
-                            val newBalance = (minutes + delta).coerceAtLeast(0)
+                            MinutesRepo.addTokens(delta)
+                            val newBalance = (tokens + delta).coerceAtLeast(0)
                             result = ChanceResult(
                                 won = won,
-                                title = if (won) "You won +$wager minutes" else "You lost $wager minutes",
-                                detail = if (won) "You get double your wager back. New balance: $newBalance minutes."
-                                else "The wager is gone. New balance: $newBalance minutes."
+                                title = if (won) "You won +$wager scrn points" else "You lost $wager scrn points",
+                                detail = if (won) "You get double your wager back. New balance: $newBalance scrn points."
+                                else "The wager is gone. New balance: $newBalance scrn points."
                             )
                         }
                     },
@@ -808,7 +826,7 @@ private fun DoubleOrNothingCard(minutes: Int) {
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        text = "Play for $wager minutes",
+                        text = "Play for $wager scrn points",
                         fontFamily = Display,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -821,25 +839,25 @@ private fun DoubleOrNothingCard(minutes: Int) {
 }
 
 @Composable
-private fun HighStakesCard(minutes: Int) {
+private fun HighStakesCard(tokens: Int) {
     var result by remember { mutableStateOf<ChanceResult?>(null) }
     var showWarning by remember { mutableStateOf(false) }
-    val canPlay = minutes > 0
+    val canPlay = tokens > 0
 
     fun play() {
-        if (minutes <= 0) return
+        if (tokens <= 0) return
         val won = Random.nextInt(100) < 50
         val newBalance = if (won) {
-            (minutes.toLong() * 2L).coerceAtMost(1_000_000L).toInt()
+            (tokens.toLong() * 2L).coerceAtMost(1_000_000L).toInt()
         } else {
             0
         }
-        MinutesRepo.setMinutes(newBalance)
+        MinutesRepo.setTokens(newBalance)
         result = ChanceResult(
             won = won,
-            title = if (won) "Your balance doubled to $newBalance minutes" else "You lost all your minutes",
-            detail = if (won) "You risked it all and won. New balance: $newBalance minutes."
-            else "Your balance is now 0 minutes. Win more in Minigames or Skill."
+            title = if (won) "Your balance doubled to $newBalance scrn points" else "You lost all your scrn points",
+            detail = if (won) "You risked it all and won. New balance: $newBalance scrn points."
+            else "Your balance is now 0 scrn points. Earn more in Habits or Arcade."
         )
     }
 
@@ -868,14 +886,14 @@ private fun HighStakesCard(minutes: Int) {
             text = {
                 Column {
                     Text(
-                        text = "You can lose all your minutes.",
+                        text = "You can lose all your scrn points.",
                         color = Vermilion,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "You will wager all $minutes minutes. Win chance: 50%.\n\nIf you win, your balance doubles to ${minutes * 2} minutes.\nIf you lose, your balance goes to 0.",
+                        text = "You will wager all $tokens scrn points. Win chance: 50%.\n\nIf you win, your balance doubles to ${tokens * 2} scrn points.\nIf you lose, your balance goes to 0.",
                         color = Paper,
                         fontSize = 15.sp,
                         lineHeight = 21.sp
@@ -941,7 +959,7 @@ private fun HighStakesCard(minutes: Int) {
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Your whole balance: $minutes minutes.",
+                    text = "Your whole balance: $tokens scrn points (${tokens / 10} min).",
                     color = Amber,
                     fontFamily = Display,
                     fontSize = 19.sp,
@@ -967,7 +985,7 @@ private fun HighStakesCard(minutes: Int) {
                 if (!canPlay) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "You have 0 minutes to wager. Win some in Minigames or Skill first.",
+                        text = "You have 0 scrn points to wager. Earn some in Habits or Arcade first.",
                         color = Vermilion,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
@@ -979,12 +997,13 @@ private fun HighStakesCard(minutes: Int) {
 }
 
 @Composable
-private fun WagerOption(
+internal fun WagerOption(
     label: String,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 19.sp
 ) {
     val shape = RoundedCornerShape(8.dp)
     val contentColor = when {
@@ -1019,8 +1038,9 @@ private fun WagerOption(
             color = contentColor,
             fontFamily = Display,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 19.sp,
-            letterSpacing = 0.4.sp
+            fontSize = fontSize,
+            letterSpacing = 0.4.sp,
+            maxLines = 1
         )
     }
 }

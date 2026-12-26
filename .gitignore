@@ -18,6 +18,9 @@ keystore.properties
 # Firebase deploy files
 .firebase/
 
+# Cloudflare Wrangler local files
+.wrangler/
+
 # Firebase config for Android (not used by the app; keep it out of git)
 app/google-services.json
 

@@ -26,7 +26,7 @@ class TargetTapTest {
         MinutesRepo.init(rule.activity)
         rule.setContent {
             LockItAllTheme {
-                TargetTapGame(modifier = Modifier.fillMaxSize(), onEarn = { MinutesRepo.add(it) })
+                TargetTapGame(modifier = Modifier.fillMaxSize(), onEarn = { MinutesRepo.addTokens(it) })
             }
         }
         rule.mainClock.autoAdvance = false
@@ -35,30 +35,30 @@ class TargetTapTest {
     }
 
     @Test
-    fun tenTapsInTenSecondsAwardsTenMinutes() {
+    fun twelveTapsInNineSecondsAwardsSixMinutes() {
         startGame()
-        val before = MinutesRepo.minutes.value
+        val before = MinutesRepo.minutes
 
-        // Keep the game clock under 10 seconds while tapping all 10 targets.
-        repeat(10) {
+        // Keep the game clock under 9 seconds while tapping all 12 targets.
+        repeat(12) {
             rule.onNodeWithText("TAP").performClick()
             rule.mainClock.advanceTimeBy(64)
         }
         rule.mainClock.advanceTimeBy(2_000)
 
         rule.onNodeWithText("YOU WIN!").assertIsDisplayed()
-        rule.onNodeWithText("+10 minutes added").assertIsDisplayed()
-        assertEquals(before + 10, MinutesRepo.minutes.value)
+        rule.onNodeWithText("+60 scrn points added").assertIsDisplayed()
+        assertEquals(before + 6, MinutesRepo.minutes)
     }
 
     @Test
     fun runningOutOfTimeGivesNoMinutes() {
         startGame()
-        val before = MinutesRepo.minutes.value
-        rule.mainClock.advanceTimeBy(11_000)
+        val before = MinutesRepo.minutes
+        rule.mainClock.advanceTimeBy(10_000)
 
         rule.onNodeWithText("TIME'S UP").assertIsDisplayed()
-        rule.onNodeWithText("You tapped 0 of 10").assertIsDisplayed()
-        assertEquals(before, MinutesRepo.minutes.value)
+        rule.onNodeWithText("You tapped 0 of 12").assertIsDisplayed()
+        assertEquals(before, MinutesRepo.minutes)
     }
 }

@@ -1,10 +1,11 @@
 # LockItAll
 
-Free Android screen-time blocker. Lock chosen apps behind a small arcade. Win or wager "minutes" to unlock them.
+Free Android screen-time blocker. Lock chosen apps, then earn scrn points with real-world habit tasks (push-ups, touch grass, make your bed and more) or in a small arcade. Convert scrn points to screen time in the Convert tab: 10 scrn points = 1 minute in a blocked app.
 
 - App: **LockItAll** (`com.lockitall.app`), Kotlin, Material 3, dark "arcade cabinet" look (amber accent, Barlow Condensed headings, flat panels).
 - Android 8.0+ (minSdk 26), targetSdk 36.
-- An account is required and lives inside the app: Google or any personal email + password (Firebase Authentication). Minutes and the block list sync to the user's own Firestore record. No ads and no payments at this time.
+- An account is required and lives inside the app: Google or any personal email + password (Firebase Authentication). scrn points and the block list sync to the user's own Firestore record. No ads and no payments at this time.
+- Balance is held in scrn points (`MinutesRepo.tokens`) and screen time minutes (`MinutesRepo.screenMinutes`). Convert scrn points to screen time: 10 scrn points = 1 minute. Push-ups check a straight body line and count proper reps. Photo tasks run two checks: on-device ML Kit labels and a Groq API check (`data/PhotoCheck.kt`).
 - Website: https://lockitall.web.app (Firebase Hosting, Spark plan). The site has no accounts.
 - GitHub: https://github.com/kaflesaksham2-spec/lockitall
 
@@ -15,11 +16,11 @@ Free Android screen-time blocker. Lock chosen apps behind a small arcade. Win or
 | `app/` | Android app source (Kotlin + Compose + shield overlay XML) |
 | `public/` | Website files that Firebase Hosting uploads (`index.html`, `styles.css`, `app.js`, `privacy.html`, `terms.html`, `fonts/`) |
 | `firebase.json`, `.firebaserc` | Firebase config: Hosting (clean URLs, cache headers), Firestore rules, Auth providers (project `lockitall`) |
-| `firestore.rules`, `firestore.indexes.json` | Firestore rules for `users/{uid}` (each user's own minutes and block list) |
+| `firestore.rules`, `firestore.indexes.json` | Firestore rules for `users/{uid}` (each user's own scrn points and block list) |
 | `app/google-services.json` | Firebase config for the Android app (package `com.lockitall.app`). Not in git. Get it again with `firebase apps:sdkconfig android 1:537534140568:android:0eec675674ab4bf9f040ed -o app/google-services.json` |
 | `lockitall-release.jks` | Release signing keystore - **keep private, back it up** (not in git) |
 | `keystore.properties` | Passwords for the keystore - **keep private** (not in git) |
-| `LockItAll-v1.apk` | Signed release APK (upload this to GitHub Releases; not in git) |
+| `LockItAll-v1.3.apk` | Signed release APK (upload this to GitHub Releases; not in git) |
 | `LockItAll-v1-debug.apk` | Debug APK for USB install (not in git) |
 
 Never commit `keystore.properties`, `*.jks`, `local.properties`, `.firebase/`, `app/google-services.json` or APK files. They are listed in `.gitignore`.
@@ -60,7 +61,7 @@ gradlew.bat assembleDebug
 
 Or open the folder in Android Studio and press the green Run button. The debug APK appears at `app\build\outputs\apk\debug\app-debug.apk` (copy it over `LockItAll-v1-debug.apk` if you want).
 
-Optional: with a phone connected by USB (or an emulator running), `gradlew.bat connectedDebugAndroidTest` runs a small test that checks Target Tap (win = +10 minutes, timeout = no change).
+Optional: with a phone connected by USB (or an emulator running), `gradlew.bat connectedDebugAndroidTest` runs a small test that checks Target Tap (win = +6 minutes, timeout = no change).
 
 ### D. What to tap on the phone
 
@@ -80,21 +81,33 @@ Optional: with a phone connected by USB (or an emulator running), `gradlew.bat c
    - You see your installed apps with icons and names. System background apps are hidden.
    - Turn on the switch next to one app you want to block (for example a browser or a game). It saves automatically.
    - Settings, the phone dialer, emergency screens and launchers are not in the list and are never blocked.
-4. **Arcade tab** (bottom bar -> Arcade)
-   - Top bar shows the balance: **0 MINS** at the start.
-   - **Minigames**: tap **Start**, tap 10 targets in 10 seconds. Win -> balance goes up by 10. "Play again" restarts at once.
-   - **Skill**: tap **Start**, tap **STOP!** when the bar is inside the green zone. Win 2 of 3 tries. The green zone shrinks each try. Win -> +15 minutes.
-   - **Chance**: read the "Just for fun" note. Turn on **I am 13 or older** to see the games.
-     - **Double or Nothing**: pick 5 or 10 minutes (45% win chance), tap **Play**. Win -> balance + wager. Lose -> balance - wager.
-     - **High Stakes Mode**: tap **Start High Stakes**, read the warning "You can lose all your minutes.", confirm or cancel. Win -> balance doubles. Lose -> balance goes to 0.
-5. **Test the shield**
-   - Earn some minutes first (for example win Target Tap twice -> 20 minutes).
+4. **Habits tab** (bottom bar -> Habits). Most tasks pay once a day; push-ups and steps pay as you go. Pick your own goal for push-ups and steps. The top bar shows scrn points and screen time minutes.
+   - **Push-ups**: allow the camera. Set the phone so your whole body is in view. The front camera checks a straight body line (shoulder-hip-leg angle 165° or more) and counts proper reps. `r` reps = `10 x r` scrn points. Finish to claim.
+   - **Touch grass**, **Make your bed**, **Clean your room**: allow the camera, take a photo. The app shows the phone check (ML Kit labels) and the AI check (Groq). Pass -> scrn points is paid. The photo is deleted after the check.
+   - **Daily steps**: allow the activity permission. Pick a step goal. Every 1,000 steps pays 10 scrn points up to your goal. Tap **Claim**. Needs a step sensor.
+   - **Reading** (5 min), **Deep breathing** (2 min): start the timer and wait. Leaving the task cancels it.
+   - **Journaling** (120 characters), **Gratitude** (3 lines): type, then claim. The words are never saved.
+5. **Arcade tab** (bottom bar -> Arcade)
+   - **Minigames**: Target Tap. Tap 12 smaller targets in 9 seconds. Win -> +60 scrn points (6 minutes).
+   - **Skill**: Stop the Bar. Win 3 of 4 tries; the zone shrinks and the bar speeds up. Win -> +80 scrn points (8 minutes).
+   - **Chance**: turn on **I am 13 or older** to see the games. All chance games use only virtual scrn points, never money, and wager 50, 100 or 200 scrn points.
+     - **Blackjack**: beat the dealer without going over 21. Dealer stands on 17. Blackjack pays 3:2, a normal win pays 1:1, and a push returns the wager.
+     - **Mines**: five mines hide in a 5x5 grid. Reveal up to 10 safe tiles to raise the multiplier from 1.20x to 17.00x, then cash out before hitting a mine.
+     - **Dice**: roll two dice. Under 7 or Over 7 pays 2.30x; Exactly 7 pays 5.76x (payout includes the wager).
+     - **Crash**: the multiplier rises from 1.00x. Tap Cash out before it crashes to keep wager times multiplier. If it crashes first, the wager is lost.
+     - **Double or Nothing**: wager 50, 100 or 200 scrn points (45% win chance). Win -> +wager scrn points. Lose -> -wager scrn points.
+     - **High Stakes Mode**: wager the whole balance. Confirm the warning "You can lose all your scrn points." Win -> balance doubles. Lose -> 0 scrn points.
+6. **Convert tab** (bottom bar -> Convert)
+   - Convert scrn points into screen time: 10 scrn points = 1 minute. Pick 1, 5, 10, 15 or 30 minutes and tap Convert.
+   - The shield spends screen time only while a blocked app is open.
+7. **Test the shield**
+   - Earn scrn points (one push-up, or one Target Tap win), then convert them to screen time in the Convert tab.
    - Go to the home screen (Home button). The timer is paused.
-   - Open the blocked app. It opens normally and a small amber pill in the top-right shows "20 min left". It counts down by 1 each minute while this app is in front.
+   - Open the blocked app. It opens normally and a small amber pill in the top-right shows "X min left". It counts down by 1 each minute while this app is in front.
    - Press Home: the pill disappears and the countdown pauses. Open a non-blocked app: same, paused.
-   - To see the shield quickly, earn exactly 10 minutes (one Target Tap win), then wager them in Double or Nothing until the balance is 0, or just wait until the minutes run out while the blocked app is open. When the balance hits 0 and a blocked app is in front, the full-screen shield appears: LockItAll logo, "You are out of minutes", the balance chip, **Play Arcade (+10)**, **Skill Challenge (+15)**.
-   - Tap **Play Arcade (+10)**: LockItAll opens on the arcade. Win Target Tap: the shield closes. Go back to the blocked app and it opens with the timer pill ("10 min left").
-   - The shield has a "Double or Nothing" button only when the balance is above 0. In normal use the shield appears at 0 minutes, so that button is hidden. It is wired and shows whenever the shield is drawn with a balance above 0.
+   - To see the shield quickly, convert 1 minute of screen time, open the blocked app, and wait 1 minute (or use all your screen time). When screen time is 0 and a blocked app is in front, the full-screen shield appears: LockItAll logo, "You are out of screen time", the scrn points balance, **Habits: earn scrn points**, **Convert scrn points to screen time**.
+   - Tap **Habits: earn scrn points**: LockItAll opens on the Habits tab. Earn scrn points, then convert them in the Convert tab: the shield closes. Go back to the blocked app and it opens with the timer pill ("1 min left").
+   - The shield has a "Chance games (13+)" button only when the balance is 50 scrn points or more.
    - Escape hatches: press Home, open Settings, turn off "Display over other apps" for LockItAll, or uninstall it. LockItAll stops and never blocks Settings, the dialer or emergency screens.
 
 ---
@@ -118,18 +131,18 @@ Optional: with a phone connected by USB (or an emulator running), `gradlew.bat c
 ```bat
 cd C:\Users\nepod\Desktop\PROJECTS\lockitall
 gradlew.bat assembleRelease
-copy app\build\outputs\apk\release\app-release.apk LockItAll-v1.apk
+copy app\build\outputs\apk\release\app-release.apk LockItAll-v1.3.apk
 ```
 
-The signed file is `LockItAll-v1.apk` in the project folder (versionCode 1, versionName "1.0").
+The signed file is `LockItAll-v1.3.apk` in the project folder (versionCode 4, versionName "1.3"). Photo checks call the Cloudflare Worker proxy in `workers/groq-proxy` (URL from `PHOTO_CHECK_URL` in `local.properties`). The app sends the signed-in user's Firebase ID token. The Worker verifies the token, rate-limits each user, and forwards the request to Groq with `GROQ_API_KEY` stored as a Worker secret. Without a URL or sign-in, the AI check is skipped and only the on-phone check runs. `local.properties` is not committed.
 
 ### Put the APK on GitHub Releases
 
-Firebase Hosting refuses `.apk` files, so the APK lives on GitHub. The repo already exists: https://github.com/kaflesaksham2-spec/lockitall. The website's download buttons already point to the release asset `LockItAll-v1.apk` on tag `v1.0` (set in `public/app.js`).
+Firebase Hosting refuses `.apk` files, so the APK lives on GitHub. The repo already exists: https://github.com/kaflesaksham2-spec/lockitall. The website's download buttons point to the release asset `LockItAll-v1.3.apk` on tag `v1.3` (set in `public/app.js`).
 
-**The v1.0 release is published.** https://github.com/kaflesaksham2-spec/lockitall/releases/tag/v1.0 has the asset `LockItAll-v1.apk` (13,778,145 bytes). The site's download buttons point to it directly, and the check in `public/app.js` finds the release, so the buttons keep the direct link.
+**The v1.3 release is published.** https://github.com/kaflesaksham2-spec/lockitall/releases/tag/v1.3 has the asset `LockItAll-v1.3.apk` (80,489,453 bytes). The site's download buttons point to it directly, and the check in `public/app.js` finds the release, so the buttons keep the direct link.
 
-To ship a new build, either replace the asset on the `v1.0` release, or raise `tag` in `public/app.js` (and the `data-apk` links in `public/index.html`) to a new tag, build the APK, publish a release with that tag, and upload `LockItAll-v1.apk` to it. Then redeploy hosting with `firebase deploy --only hosting`.
+To ship a new build, raise `versionCode` and `versionName` in `app/build.gradle.kts`, raise `tag` and `apkName` in `public/app.js` and the `data-apk` links in `public/index.html`, update `public/latest.json`, build the APK, publish a release with that tag, and upload the APK to it. Then redeploy hosting with `firebase deploy --only hosting` and deploy rules with `firebase deploy --only firestore:rules` if rules changed.
 
 ---
 
@@ -173,9 +186,10 @@ Deploy the three areas in separate commands if one command times out. Live URL: 
 - Sign-in is inside the app only. Providers: Email/Password (any personal email address) and Google, enabled through `firebase.json` -> `"auth"`. The website has no accounts.
 - Android app in Firebase: **LockItAll**, package `com.lockitall.app`, app id `1:537534140568:android:0eec675674ab4bf9f040ed`. The release and debug SHA-1 and SHA-256 keys are registered on that app, so Google sign-in works with both APKs.
 - `app/google-services.json` is the config for that app and is not committed. Keep the copy in the project folder.
-- Each user's minutes and block list are stored in Firestore at `users/{uid}` in the `(default)` database (`asia-south1`).
-- `firestore.rules`: only the signed-in owner can read, create, update or delete their own record. Writes must hold only `minutes` (int, 0 to 100000), `blockedApps` (list of up to 300 strings) and `updatedAt` (must be the server time). Everything else is denied.
-- On sign-in the app reads the user's record and applies it to the phone. After that, changes to minutes or the block list are written back.
+- Each user's scrn points and block list are stored in Firestore at `users/{uid}` in the `(default)` database (`asia-south1`).
+- `firestore.rules`: only the signed-in owner can read, create, update or delete their own record. Writes must hold only `tokens` (int, 0 to 1000000), `blockedApps` (list of up to 300 strings) and `updatedAt` (must be the server time). Everything else is denied. Old records with `minutes` are read once and moved to `tokens` (1 minute = 10 scrn points).
+- On sign-in the app reads the user's record and applies it to the phone. After that, changes to tokens or the block list are written back.
+- Photo check: Cloudflare Worker `lockitall-photo` (`https://lockitall-photo.lockitall.workers.dev`) verifies the Firebase ID token, rate-limits each user to 20 checks a minute, and then calls `Groq API` (`api.groq.com/openai/v1`, model `meta-llama/llama-4-scout-17b-16e-instruct` with `meta-llama/llama-4-maverick-17b-128e-instruct` as fallback) with `GROQ_API_KEY` as a Worker secret. The key is not in the app. To rotate it: `npx wrangler secret put GROQ_API_KEY --config workers/groq-proxy/wrangler.toml`. The privacy page and Terms say that proof photos go through the proxy to Groq's API.
 - The sign-in screen maps Firebase error codes to plain messages. One email form handles sign-in and sign-up. "Forgot password?" sends a reset email.
 - Sign out clears the minutes and block list from the phone and stops the shield. Delete account removes the synced record and the sign-in account.
 - Phone OTP (SMS) is not used: since September 2024 Google requires a linked Cloud Billing account (Blaze, paid) for Firebase phone sign-in, and Spark cannot send SMS.
@@ -186,6 +200,8 @@ Deploy the three areas in separate commands if one command times out. Live URL: 
 - Auth: free for Email/Password and Google sign-in.
 - Firestore: free daily reads/writes/deletes are plenty for one small record per user. No Cloud Functions are needed.
 - Ads: none at this time.
+- Groq API: free tier, no billing. If the free quota runs out, photo tasks fall back to the on-phone check.
+- Photo-check proxy: Cloudflare Workers free plan (100,000 requests a day). If it is down, photo tasks fall back to the on-phone check.
 - APK files are not allowed on Firebase Hosting. That is why the download button points to GitHub Releases.
 
 ### Contact email

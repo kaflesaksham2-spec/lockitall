@@ -57,6 +57,7 @@ import com.lockitall.app.R
 import com.lockitall.app.data.AuthRepo
 import com.lockitall.app.data.Keys
 import com.lockitall.app.data.MinutesRepo
+import com.lockitall.app.data.UpdateChecker
 import com.lockitall.app.data.dataStore
 import com.lockitall.app.service.ShieldService
 import com.lockitall.app.util.SystemUtils
@@ -67,7 +68,8 @@ import kotlinx.coroutines.launch
 fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
     val context = LocalContext.current
     val prefs by context.dataStore.data.collectAsState(initial = emptyPreferences())
-    val minutes by MinutesRepo.minutes.collectAsState()
+    val tokens by MinutesRepo.tokens.collectAsState()
+    val screenMinutes by MinutesRepo.screenMinutes.collectAsState()
     val scope = rememberCoroutineScope()
     val user by AuthRepo.userFlow.collectAsState(initial = AuthRepo.currentUser())
 
@@ -134,7 +136,8 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
             )
         } else {
             MainScaffold(
-                minutes = minutes,
+                tokens = tokens,
+                screenMinutes = screenMinutes,
                 blocked = blocked,
                 age13 = age13,
                 openTab = openTab,
@@ -165,7 +168,8 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
 
 @Composable
 private fun MainScaffold(
-    minutes: Int,
+    tokens: Int,
+    screenMinutes: Int,
     blocked: Set<String>,
     age13: Boolean,
     openTab: StateFlow<String?>,
@@ -178,46 +182,61 @@ private fun MainScaffold(
     onToggleBlock: (String, Boolean) -> Unit,
     onAgeChange: (Boolean) -> Unit
 ) {
-    var mainTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Block list, 1 = Arcade
+    var mainTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Block, 1 = Habits, 2 = Arcade, 3 = Convert
     var arcadeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Minigames, 1 = Skill, 2 = Chance
+    var update by remember { mutableStateOf<UpdateChecker.Update?>(null) }
+    val context = LocalContext.current
+
+    LaunchedEffect(Unit) { update = UpdateChecker.check() }
 
     val requested by openTab.collectAsState()
     LaunchedEffect(requested) {
         when (requested) {
+            ShieldService.TAB_TASKS -> {
+                mainTab = 1; onTabConsumed()
+            }
             ShieldService.TAB_ARCADE -> {
-                mainTab = 1; arcadeTab = 0; onTabConsumed()
+                mainTab = 2; arcadeTab = 0; onTabConsumed()
             }
             ShieldService.TAB_SKILL -> {
-                mainTab = 1; arcadeTab = 1; onTabConsumed()
+                mainTab = 2; arcadeTab = 1; onTabConsumed()
             }
             ShieldService.TAB_CHANCE -> {
-                mainTab = 1; arcadeTab = 2; onTabConsumed()
+                mainTab = 2; arcadeTab = 2; onTabConsumed()
+            }
+            ShieldService.TAB_CONVERT -> {
+                mainTab = 3; onTabConsumed()
             }
         }
     }
 
     Column(Modifier.fillMaxSize().background(Ink)) {
         TopBar(
-            minutes = minutes,
+            tokens = tokens,
+            screenMinutes = screenMinutes,
             onOpenSetup = onOpenSetup,
             modifier = Modifier.statusBarsPadding()
         )
+        update?.let { info ->
+            UpdateBanner(info = info, onClick = { openUrl(context, info.downloadUrl) })
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (mainTab == 0) {
-                BlockListScreen(
+            when (mainTab) {
+                0 -> BlockListScreen(
                     blocked = blocked,
                     protectionReady = hasUsage && hasOverlay,
                     onFixPermissions = { if (!hasUsage) onOpenUsage() else onOpenOverlay() },
                     onToggle = onToggleBlock
                 )
-            } else {
-                ArcadeScreen(
-                    minutes = minutes,
+                1 -> HabitsScreen()
+                2 -> ArcadeScreen(
+                    tokens = tokens,
                     selectedTab = arcadeTab,
                     onTabSelected = { arcadeTab = it },
                     age13 = age13,
                     onAgeChange = onAgeChange
                 )
+                else -> ConvertScreen(tokens = tokens, screenMinutes = screenMinutes)
             }
         }
         BottomBar(
@@ -229,7 +248,33 @@ private fun MainScaffold(
 }
 
 @Composable
-private fun TopBar(minutes: Int, onOpenSetup: () -> Unit, modifier: Modifier = Modifier) {
+private fun UpdateBanner(info: UpdateChecker.Update, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(PanelRaised)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "NEW RELEASE ${info.name.uppercase()}",
+                color = Amber,
+                fontFamily = Display,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp
+            )
+            Text("Tap to download the new version.", color = Muted, fontSize = 12.sp)
+        }
+        Tag("DOWNLOAD", WinGreen)
+    }
+    HorizontalDivider(color = LineColor)
+}
+
+@Composable
+private fun TopBar(tokens: Int, screenMinutes: Int, onOpenSetup: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth().background(Ink)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -252,7 +297,7 @@ private fun TopBar(minutes: Int, onOpenSetup: () -> Unit, modifier: Modifier = M
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            BalanceChip(minutes)
+            BalanceChip(tokens, screenMinutes)
             TextButton(onClick = onOpenSetup) {
                 Text("Setup", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -267,7 +312,9 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier
         HorizontalDivider(color = LineColor)
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             BottomItem(R.drawable.ic_nav_block, "Block list", selected == 0, { onSelect(0) }, Modifier.weight(1f))
-            BottomItem(R.drawable.ic_nav_arcade, "Arcade", selected == 1, { onSelect(1) }, Modifier.weight(1f))
+            BottomItem(R.drawable.ic_nav_habits, "Habits", selected == 1, { onSelect(1) }, Modifier.weight(1f))
+            BottomItem(R.drawable.ic_nav_arcade, "Arcade", selected == 2, { onSelect(2) }, Modifier.weight(1f))
+            BottomItem(R.drawable.ic_nav_convert, "Convert", selected == 3, { onSelect(3) }, Modifier.weight(1f))
         }
     }
 }

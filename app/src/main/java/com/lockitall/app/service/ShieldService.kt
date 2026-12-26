@@ -45,8 +45,8 @@ import kotlinx.coroutines.withContext
 /**
  * Foreground service (type specialUse) that:
  *  - checks every 500 ms which app is in the foreground (UsageStatsManager),
- *  - counts minutes down while a blocked app is in front,
- *  - draws the full-screen shield when minutes reach 0,
+ *  - spends screen time minutes while a blocked app is in front,
+ *  - draws the full-screen shield when screen time reaches 0,
  *  - draws a tiny timer pill while minutes are left.
  *
  * It does NOT use the Accessibility service and does NOT use device admin.
@@ -58,8 +58,10 @@ class ShieldService : Service() {
         const val NOTIF_ID = 1001
         const val EXTRA_TAB = "open_tab"
         const val TAB_ARCADE = "arcade"
+        const val TAB_TASKS = "tasks"
         const val TAB_SKILL = "skill"
         const val TAB_CHANCE = "chance"
+        const val TAB_CONVERT = "convert"
 
         // 500 ms is the fastest poll we allow. Slower = lighter on the battery.
         private const val POLL_MS = 500L
@@ -98,7 +100,7 @@ class ShieldService : Service() {
     private var lastForeground: String? = null
     private var lastPollAt = 0L
     private var msIntoMinute = 0L
-    private var lastBalance = 0
+    private var lastScreenMinutes = 0
     private var firstPoll = true
     private var polling = false
 
@@ -226,39 +228,39 @@ class ShieldService : Service() {
             // Screen is off. Pause everything.
             hideShield()
             hideTimer()
-            lastBalance = MinutesRepo.minutes.value
+            lastScreenMinutes = MinutesRepo.screenMinutes.value
             return
         }
 
         val pkg = detectForeground()
-        val balance = MinutesRepo.minutes.value
-        if (balance > lastBalance) msIntoMinute = 0L // fresh minutes start a full minute
-        lastBalance = balance
+        val screen = MinutesRepo.screenMinutes.value
+        if (screen > lastScreenMinutes) msIntoMinute = 0L // fresh time starts a full minute
+        lastScreenMinutes = screen
 
         val isBlocked = pkg != null && pkg != packageName && pkg in blocked && pkg !in protected
 
         if (isBlocked && pkg != null) {
-            if (balance > 0) {
+            if (screen >= 1) {
                 hideShield()
                 // Count down ONLY while a blocked app is in the foreground.
                 msIntoMinute += dt
-                var left = MinutesRepo.minutes.value
-                while (msIntoMinute >= ONE_MINUTE_MS && left > 0) {
+                var left = MinutesRepo.screenMinutes.value
+                while (msIntoMinute >= ONE_MINUTE_MS && left >= 1) {
                     msIntoMinute -= ONE_MINUTE_MS
                     left -= 1
-                    MinutesRepo.setMinutes(left)
+                    MinutesRepo.setScreenMinutes(left)
                 }
-                if (left > 0) {
+                if (left >= 1) {
                     showTimer("$left min left")
                 } else {
                     msIntoMinute = 0L
                     hideTimer()
-                    showShield(pkg, 0)
+                    showShield(pkg, MinutesRepo.tokens.value)
                 }
             } else {
                 msIntoMinute = 0L
                 hideTimer()
-                showShield(pkg, 0)
+                showShield(pkg, MinutesRepo.tokens.value)
             }
         } else {
             // Home screen, LockItAll itself, a non-blocked app or system UI: pause and hide.
@@ -336,17 +338,17 @@ class ShieldService : Service() {
         }
     }
 
-    private fun bindShield(view: View, pkg: String, balance: Int) {
-        view.findViewById<TextView>(R.id.shieldTitle).text = "You are out of minutes"
+    private fun bindShield(view: View, pkg: String, tokens: Int) {
+        view.findViewById<TextView>(R.id.shieldTitle).text = "You are out of screen time"
         view.findViewById<TextView>(R.id.shieldBlockedApp).text =
-            "${appLabel(pkg)} is locked while you have 0 minutes."
-        view.findViewById<TextView>(R.id.shieldBalance).text =
-            if (balance == 1) "1 minute" else "$balance minutes"
+            "${appLabel(pkg)} is locked until you convert scrn points to screen time."
+        view.findViewById<TextView>(R.id.shieldBalance).text = "$tokens scrn points"
 
-        view.findViewById<View>(R.id.btnArcade).setOnClickListener { openMain(TAB_ARCADE) }
-        view.findViewById<View>(R.id.btnSkill).setOnClickListener { openMain(TAB_SKILL) }
+        // Main buttons: habits, convert to screen time, and chance games with 50+ points.
+        view.findViewById<View>(R.id.btnArcade).setOnClickListener { openMain(TAB_TASKS) }
+        view.findViewById<View>(R.id.btnSkill).setOnClickListener { openMain(TAB_CONVERT) }
         val chance = view.findViewById<View>(R.id.btnChance)
-        chance.visibility = if (balance > 0) View.VISIBLE else View.GONE
+        chance.visibility = if (tokens >= 50) View.VISIBLE else View.GONE
         chance.setOnClickListener { openMain(TAB_CHANCE) }
     }
 

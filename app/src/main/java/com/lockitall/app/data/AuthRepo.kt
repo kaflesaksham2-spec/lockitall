@@ -126,7 +126,8 @@ object AuthRepo {
     suspend fun signOut(context: Context) {
         val app = context.applicationContext
         // Clear local account data first so it is never pushed for the next user.
-        MinutesRepo.setMinutes(0)
+        MinutesRepo.setTokens(0)
+        MinutesRepo.setScreenMinutes(0)
         app.dataStore.edit { p ->
             p[Keys.BLOCKED] = emptySet()
             p[Keys.AGE_13] = false
@@ -152,7 +153,8 @@ object AuthRepo {
             }
             throw SignInException("Could not delete the account. Check your connection and try again.")
         }
-        MinutesRepo.setMinutes(0)
+        MinutesRepo.setTokens(0)
+        MinutesRepo.setScreenMinutes(0)
         app.dataStore.edit { p ->
             p[Keys.BLOCKED] = emptySet()
             p[Keys.AGE_13] = false

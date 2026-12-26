@@ -11,18 +11,30 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Single source of truth for the "minutes" balance.
- * The arcade, the shield service and the top bar all read the same value.
+ * Single source of truth for the two balances.
+ *
+ * scrn points are earned from habits and the arcade. 10 scrn points convert to
+ * 1 minute of screen time. The shield spends screen time while a blocked app is
+ * in front.
  */
 object MinutesRepo {
 
+    const val TOKENS_PER_MINUTE = 10
+    const val MAX_TOKENS = 1_000_000
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val _minutes = MutableStateFlow(0)
-    val minutes: StateFlow<Int> = _minutes
+    private val _tokens = MutableStateFlow(0)
+    val tokens: StateFlow<Int> = _tokens
+    private val _screenMinutes = MutableStateFlow(0)
+    val screenMinutes: StateFlow<Int> = _screenMinutes
 
     private var appContext: Context? = null
     private var loaded = false
-    private var dirty = false
+    private var tokensDirty = false
+    private var screenDirty = false
+
+    /** Whole minutes you could convert from your current scrn points. */
+    val minutes: Int get() = _tokens.value / TOKENS_PER_MINUTE
 
     @Synchronized
     fun init(context: Context) {
@@ -30,31 +42,77 @@ object MinutesRepo {
         if (appContext == null) appContext = ctx
         if (loaded) return
         scope.launch {
-            val saved = runCatching { ctx.dataStore.data.first()[Keys.MINUTES] ?: 0 }.getOrDefault(0)
+            val prefs = runCatching { ctx.dataStore.data.first() }.getOrNull()
+            val savedTokens = when {
+                prefs == null -> 0
+                prefs[Keys.TOKENS] != null -> prefs[Keys.TOKENS] ?: 0
+                // Upgrade the old minutes balance: 1 minute = 10 scrn points.
+                prefs[Keys.MINUTES] != null -> (prefs[Keys.MINUTES] ?: 0) * TOKENS_PER_MINUTE
+                else -> 0
+            }
+            val savedScreen = prefs?.get(Keys.SCREEN_MINUTES) ?: 0
             synchronized(this@MinutesRepo) {
-                if (!dirty) _minutes.value = saved.coerceAtLeast(0)
+                if (!tokensDirty) _tokens.value = savedTokens.coerceAtLeast(0)
+                if (!screenDirty) _screenMinutes.value = savedScreen.coerceAtLeast(0)
                 loaded = true
             }
         }
     }
 
-    fun setMinutes(value: Int) {
-        val v = value.coerceAtLeast(0)
-        val ctx: Context?
-        synchronized(this) {
-            dirty = true
-            _minutes.value = v
-            ctx = appContext
-        }
-        if (ctx != null) {
-            scope.launch {
-                runCatching { ctx.dataStore.edit { it[Keys.MINUTES] = _minutes.value } }
+    private fun persist() {
+        val ctx = synchronized(this) { appContext } ?: return
+        val tokens = _tokens.value
+        val screen = _screenMinutes.value
+        scope.launch {
+            runCatching {
+                ctx.dataStore.edit {
+                    it[Keys.TOKENS] = tokens
+                    it[Keys.SCREEN_MINUTES] = screen
+                }
             }
         }
     }
 
-    fun add(delta: Int) {
-        val next = synchronized(this) { (_minutes.value + delta).coerceAtLeast(0) }
-        setMinutes(next)
+    fun setTokens(value: Int) {
+        synchronized(this) {
+            tokensDirty = true
+            _tokens.value = value.coerceIn(0, MAX_TOKENS)
+        }
+        persist()
+    }
+
+    fun addTokens(delta: Int) {
+        synchronized(this) {
+            tokensDirty = true
+            _tokens.value = (_tokens.value.toLong() + delta.toLong()).coerceIn(0L, MAX_TOKENS.toLong()).toInt()
+        }
+        persist()
+    }
+
+    fun setScreenMinutes(value: Int) {
+        synchronized(this) {
+            screenDirty = true
+            _screenMinutes.value = value.coerceAtLeast(0)
+        }
+        persist()
+    }
+
+    /** Converts scrn points to screen time. Returns false when the balance is too low. */
+    fun convertToScreenTime(minutes: Int): Boolean {
+        if (minutes <= 0) return false
+        val cost = minutes * TOKENS_PER_MINUTE
+        val ok = synchronized(this) {
+            if (_tokens.value < cost) {
+                false
+            } else {
+                tokensDirty = true
+                screenDirty = true
+                _tokens.value -= cost
+                _screenMinutes.value += minutes
+                true
+            }
+        }
+        if (ok) persist()
+        return ok
     }
 }

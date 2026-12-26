@@ -4,12 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LockItAll — Lock the apps that steal your time</title>
-  <meta name="description" content="LockItAll is a free Android screen-time blocker. Lock chosen apps behind a small arcade: win or wager minutes to open them again.">
+  <meta name="description" content="LockItAll is a free Android screen-time blocker. Lock chosen apps, then earn scrn points with real-world habit tasks or in the arcade. Convert scrn points to screen time: 10 scrn points = 1 minute.">
+  <link rel="canonical" href="https://lockitall.web.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="LockItAll">
+  <meta property="og:title" content="LockItAll — Lock the apps that steal your time">
+  <meta property="og:description" content="Free Android screen-time blocker. Earn scrn points with real-world tasks or the arcade, then convert them to screen time.">
+  <meta property="og:url" content="https://lockitall.web.app/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="LockItAll — Lock the apps that steal your time">
+  <meta name="twitter:description" content="Free Android screen-time blocker. Earn scrn points with real-world tasks or the arcade, then convert them to screen time.">
+  <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0E0F0B">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='20' fill='%230E0F0B'/%3E%3Cpath d='M48 10 80 21v24c0 20-14 34-32 40C30 79 16 65 16 45V21Z' fill='%2315160F' stroke='%23FFB31A' stroke-width='6' stroke-linejoin='round'/%3E%3Cpath d='M52 25 32 52h13l-5 20 23-29H49Z' fill='%23FFB31A'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 
@@ -36,12 +46,6 @@
       <path d="M12 3 19.5 6v5.5c0 4.6-3.1 7.8-7.5 9.5-4.4-1.7-7.5-4.9-7.5-9.5V6Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
       <path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="i-google" viewBox="0 0 18 18">
-      <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62Z"/>
-      <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18Z"/>
-      <path fill="#FBBC05" d="M3.97 10.72A5.4 5.4 0 0 1 3.68 9c0-.6.1-1.17.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.05l3.01-2.33Z"/>
-      <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.9 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58Z"/>
-    </symbol>
   </defs>
 </svg>
 
@@ -57,10 +61,11 @@
     </button>
     <nav class="site-nav" id="site-nav" aria-label="Main">
       <a href="#install">Install</a>
+      <a href="#habits">Habits</a>
       <a href="#arcade">The arcade</a>
       <a href="#privacy">Privacy</a>
       <a href="#faq">FAQ</a>
-      <a class="nav-cta" data-apk href="https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.0/LockItAll-v1.apk" rel="noopener">Download APK</a>
+      <a class="nav-cta" data-apk href="https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.3/LockItAll-v1.3.apk" rel="noopener">Download APK</a>
     </nav>
   </div>
 </header>
@@ -75,34 +80,34 @@
       <div class="hero-copy">
         <p class="eyebrow">Screen-time blocker for Android <span class="dot" aria-hidden="true"></span> Free in beta</p>
         <h1 id="hero-title">Lock the apps that steal your time.</h1>
-        <p class="lead">LockItAll locks the apps you choose. To open them again, win minutes in a small arcade: tap targets, stop a bar, or take a chance. When your minutes reach zero, a shield covers the app.</p>
+        <p class="lead">LockItAll locks the apps you choose. To open them again, earn scrn points: do a real-world task like push-ups or touch grass, or win them in the arcade. Convert scrn points to screen time in the Convert tab. Every 10 scrn points buys 1 minute. When your screen time runs out, a shield covers the app.</p>
 
         <div class="hero-actions">
-          <a class="btn btn-primary btn-download" data-apk href="https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.0/LockItAll-v1.apk" rel="noopener">
+          <a class="btn btn-primary btn-download" data-apk href="https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.3/LockItAll-v1.3.apk" rel="noopener">
             <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
             <span data-apk-label>Download for Android (APK)</span>
           </a>
-          <p class="hero-meta">Version 1.0 <span class="sep" aria-hidden="true">/</span> 8.7 MB <span class="sep" aria-hidden="true">/</span> Android 8.0 and newer</p>
+          <p class="hero-meta">Version 1.3 <span class="sep" aria-hidden="true">/</span> Android 8.0 and newer</p>
         </div>
         <p class="inline-note" id="download-note" role="status" hidden></p>
-        <p class="hero-fine">Sign in inside the app. Your minutes and block list sync to your account.</p>
+        <p class="hero-fine">Sign in inside the app. Your scrn points and block list sync to your account.</p>
       </div>
 
       <aside class="meter" aria-labelledby="meter-title">
         <div class="meter-head">
-          <span class="mono-label" id="meter-title">How minutes work</span>
+          <span class="mono-label" id="meter-title">How scrn points works</span>
           <span class="mono-label dim">4 rules</span>
         </div>
         <ol class="meter-list">
           <li>
             <span class="meter-no">01</span>
-            <span class="meter-key">Win</span>
-            <span class="meter-text">Play an arcade game. Skill wins up to <strong>+15 minutes</strong>; Target Tap pays <strong>+10</strong>.</span>
+            <span class="meter-key">Earn</span>
+            <span class="meter-text">Do a habit task: 1 push-up pays <strong>10 scrn points</strong>, touching grass pays <strong>20</strong>. Or win in the arcade: up to <strong>80 scrn points</strong>.</span>
           </li>
           <li>
             <span class="meter-no">02</span>
             <span class="meter-key">Spend</span>
-            <span class="meter-text">A blocked app drains <strong>1 minute per minute</strong> while it is on screen.</span>
+            <span class="meter-text">Open the <strong>Convert</strong> tab and turn scrn points into screen time. <strong>10 scrn points = 1 minute</strong> in a blocked app.</span>
           </li>
           <li>
             <span class="meter-no">03</span>
@@ -112,17 +117,17 @@
           <li>
             <span class="meter-no">04</span>
             <span class="meter-key">Lock</span>
-            <span class="meter-text">At <strong>0 minutes</strong> the shield covers every blocked app until you win more.</span>
+            <span class="meter-text">When your <strong>screen time reaches 0</strong>, the shield covers every blocked app until you convert more.</span>
           </li>
         </ol>
-        <p class="meter-foot">Example: win Target Tap once <span aria-hidden="true">→</span> 10 minutes in one blocked app.</p>
+        <p class="meter-foot">Example: 3 push-ups = 30 scrn points = 3 minutes of screen time.</p>
       </aside>
     </div>
 
     <div class="wrap">
       <ul class="facts" aria-label="Key facts about the app">
         <li>Account inside the app</li>
-        <li>Minutes and block list sync</li>
+        <li>scrn points and block list sync</li>
         <li>Android 8.0 and newer</li>
         <li>Free while in beta</li>
       </ul>
@@ -149,7 +154,7 @@
             <span class="step-icon" aria-hidden="true"><svg><use href="#i-phone"/></svg></span>
           </div>
           <h3>Download the file</h3>
-          <p>Tap <strong>Download for Android (APK)</strong> at the top. Your phone saves <strong>LockItAll-v1.apk</strong>. Open it from Downloads, or tap the download notification.</p>
+          <p>Tap <strong>Download for Android (APK)</strong> at the top. Your phone saves <strong>LockItAll-v1.3.apk</strong>. Open it from Downloads, or tap the download notification.</p>
         </li>
         <li class="step">
           <div class="step-top">
@@ -175,22 +180,167 @@
           <li><strong>Sign in.</strong> Use Google or an email address and password. The account is inside the app.</li>
           <li><strong>Turn on two permissions.</strong> Usage access and Display over other apps. The setup screen opens both Android settings for you.</li>
           <li><strong>Pick the apps to lock.</strong> Only apps on your home screen are listed. Settings, the dialer and emergency screens never appear.</li>
-          <li><strong>Win your first minutes.</strong> Open the Arcade tab and play. Your balance shows at the top of every screen.</li>
+          <li><strong>Earn your first scrn points.</strong> Open the Habits tab and do push-ups or touch grass. Or play the Arcade. Then convert scrn points to screen time in the Convert tab.</li>
+        </ul>
+      </div>
+
+      <div class="plate release-facts" id="release">
+        <div class="release-head">
+          <p class="mono-label amber">Release details</p>
+          <a data-release href="https://github.com/kaflesaksham2-spec/lockitall/releases" rel="noopener">GitHub release page</a>
+        </div>
+        <dl class="release-grid">
+          <div><dt>Version</dt><dd>1.3</dd></div>
+          <div><dt>File</dt><dd data-release-name>LockItAll-v1.3.apk</dd></div>
+          <div><dt>Size</dt><dd data-release-size>See GitHub release page</dd></div>
+          <div><dt>Released</dt><dd data-release-date>See GitHub release page</dd></div>
+          <div><dt>Minimum Android</dt><dd>8.0 (API 26)</dd></div>
+          <div class="release-hash"><dt>SHA-256</dt><dd class="hash" data-release-sha>See GitHub release page</dd></div>
+        </dl>
+        <div class="release-actions">
+          <a class="btn btn-ghost" data-apk href="https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.3/LockItAll-v1.3.apk" rel="noopener">Download APK</a>
+          <a class="btn btn-ghost" data-release-vt href="https://www.virustotal.com/gui/home/upload" rel="noopener">Check on VirusTotal</a>
+        </div>
+        <p class="release-note"><strong>Verify before install.</strong> Compare the SHA-256 here with the GitHub release page. If the hashes differ, do not install the file.</p>
+        <p class="mono-label release-changes-label">What changed in 1.3</p>
+        <ul class="release-changes">
+          <li>Four new chance games: Blackjack, Mines, Dice and Crash.</li>
+          <li>All chance games use scrn points only, with a 13+ gate and a 50 scrn point minimum wager.</li>
+          <li>Photo checks now go through the LockItAll proxy, so the Groq key is not in the APK.</li>
+          <li>Balance is capped at 1,000,000 scrn points so sync stays inside the account rules.</li>
         </ul>
       </div>
     </div>
   </section>
 
   <!-- ============================================================
-       02 The arcade
+       02 Habits
+       ============================================================ -->
+  <section class="section" id="habits" aria-labelledby="habits-title">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="kicker"><span class="kicker-no">02</span> Habits</p>
+        <div>
+          <h2 id="habits-title">Real-world tasks pay scrn points.</h2>
+          <p class="section-lead">Nine tasks in the Habits tab. Most pay once a day; push-ups and steps pay as you go. Pick your own goal for both.</p>
+        </div>
+      </header>
+
+      <ol class="games">
+        <li class="game">
+          <span class="game-no" aria-hidden="true">01</span>
+          <div>
+            <div class="game-head">
+              <h3>Push-ups</h3>
+              <span class="tag">Camera</span>
+              <span class="tag tag-pay">10 scrn points per rep</span>
+            </div>
+            <p>Set the phone so your whole body is in view. The front camera checks a straight body line and counts each proper push-up. Pick your own goal.</p>
+          </div>
+        </li>
+        <li class="game">
+          <span class="game-no" aria-hidden="true">02</span>
+          <div>
+            <div class="game-head">
+              <h3>Touch grass</h3>
+              <span class="tag">Photo</span>
+              <span class="tag tag-pay">+20 scrn points</span>
+            </div>
+            <p>Go outside and take a photo of the grass. The photo is checked on your phone and by AI.</p>
+          </div>
+        </li>
+        <li class="game">
+          <span class="game-no" aria-hidden="true">03</span>
+          <div>
+            <div class="game-head">
+              <h3>Make your bed</h3>
+              <span class="tag">Photo</span>
+              <span class="tag tag-pay">+20 scrn points</span>
+            </div>
+            <p>Make your bed, then take a photo of it. Phone check and AI check.</p>
+          </div>
+        </li>
+        <li class="game">
+          <span class="game-no" aria-hidden="true">04</span>
+          <div>
+            <div class="game-head">
+              <h3>Clean your room</h3>
+              <span class="tag">Photo</span>
+              <span class="tag tag-pay">+30 scrn points</span>
+            </div>
+            <p>Tidy your room, then take a photo of it. Phone check and AI check.</p>
+          </div>
+        </li>
+        <li class="game">
+          <span class="game-no" aria-hidden="true">05</span>
+          <div>
+            <div class="game-head">
+              <h3>Daily steps</h3>
+              <span class="tag">Step sensor</span>
+              <span class="tag tag-pay">10 scrn points per 1,000</span>
+            </div>
+            <p>Walk around. The phone counts your steps and pays 10 scrn points for every 1,000 steps. Pick your own step goal.</p>
+          </div>
+        </li>
+        <li class="game">
+          <span class="game-no" aria-hidden="true">06</span>
+          <div>
+            <div class="game-head">
+              <h3>Reading</h3>
+              <span class="tag">Timer</span>
+              <span class="tag tag-pay">+20 scrn points</span>
+            </div>
+            <p>Read a book for 5 minutes with the timer on.</p>
+          </div>
+        </li>
+        <li class="game">
+          <span class="game-no" aria-hidden="true">07</span>
+          <div>
+            <div class="game-head">
+              <h3>Deep breathing</h3>
+              <span class="tag">Timer</span>
+              <span class="tag tag-pay">+20 scrn points</span>
+            </div>
+            <p>Follow the breathe-in and breathe-out words for 2 minutes.</p>
+          </div>
+        </li>
+        <li class="game">
+          <span class="game-no" aria-hidden="true">08</span>
+          <div>
+            <div class="game-head">
+              <h3>Journaling</h3>
+              <span class="tag">Words</span>
+              <span class="tag tag-pay">+20 scrn points</span>
+            </div>
+            <p>Write a few lines about your day. The words are never saved or sent.</p>
+          </div>
+        </li>
+        <li class="game">
+          <span class="game-no" aria-hidden="true">09</span>
+          <div>
+            <div class="game-head">
+              <h3>Gratitude</h3>
+              <span class="tag">Words</span>
+              <span class="tag tag-pay">+20 scrn points</span>
+            </div>
+            <p>Write three things you are thankful for. The words are never saved or sent.</p>
+          </div>
+        </li>
+      </ol>
+      <p class="fine">10 scrn points = 1 minute of screen time. Convert scrn points in the Convert tab. scrn points has no cash value and cannot be bought.</p>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       03 The arcade
        ============================================================ -->
   <section class="section" id="arcade" aria-labelledby="arcade-title">
     <div class="wrap">
       <header class="section-head">
-        <p class="kicker"><span class="kicker-no">02</span> The arcade</p>
+        <p class="kicker"><span class="kicker-no">03</span> The arcade</p>
         <div>
-          <h2 id="arcade-title">Win minutes. Spend them on apps.</h2>
-          <p class="section-lead">Four small games pay in minutes. The two skill games cost nothing to try. The two chance games can take minutes away, and High Stakes can take all of them.</p>
+          <h2 id="arcade-title">Win scrn points fast. Risk scrn points for more.</h2>
+          <p class="section-lead">Eight games pay in scrn points. The two skill games cost nothing to try. The six chance games can take scrn points away, and High Stakes can take all of it. All chance games use virtual scrn points only, never real money.</p>
         </div>
       </header>
 
@@ -202,11 +352,11 @@
               <div>
                 <div class="game-head">
                   <h3>Target Tap</h3>
-                  <span class="tag">Skill</span>
-                  <span class="tag tag-pay">+10 min</span>
+                  <span class="tag">Minigame</span>
+                  <span class="tag tag-pay">+60 scrn points</span>
                 </div>
-                <p>Tap 10 targets in 10 seconds. Each target jumps to a new spot after every tap.</p>
-                <p class="outcome">Win <span>+10 minutes</span> <span class="sep" aria-hidden="true">/</span> Lose nothing</p>
+                <p>Tap 12 smaller targets in 9 seconds. Each target jumps to a new spot after every tap.</p>
+                <p class="outcome">Win <span>+60 scrn points (6 minutes)</span> <span class="sep" aria-hidden="true">/</span> Lose nothing</p>
               </div>
             </li>
             <li class="game">
@@ -215,26 +365,74 @@
                 <div class="game-head">
                   <h3>Stop the Bar</h3>
                   <span class="tag">Skill</span>
-                  <span class="tag tag-pay">+15 min</span>
+                  <span class="tag tag-pay">+80 scrn points</span>
                 </div>
-                <p>A bar slides back and forth. Tap STOP while it is inside the green zone. Win 2 of 3 tries; the zone gets smaller after each try.</p>
-                <p class="outcome">Win <span>+15 minutes</span> <span class="sep" aria-hidden="true">/</span> Lose nothing</p>
+                <p>A bar slides back and forth. Tap STOP while it is inside the green zone. Win 3 of 4 tries; the zone shrinks and the bar speeds up after each try.</p>
+                <p class="outcome">Win <span>+80 scrn points (8 minutes)</span> <span class="sep" aria-hidden="true">/</span> Lose nothing</p>
               </div>
             </li>
             <li class="game">
               <span class="game-no" aria-hidden="true">03</span>
               <div>
                 <div class="game-head">
-                  <h3>Double or Nothing</h3>
+                  <h3>Blackjack</h3>
                   <span class="tag tag-risk">Chance &middot; 13+</span>
-                  <span class="tag">45% win</span>
+                  <span class="tag">3:2 blackjack</span>
                 </div>
-                <p>Wager 5 or 10 minutes from your balance. Win: you get double your wager back. Lose: the wager is gone.</p>
-                <p class="outcome">Win <span>+5 or +10 minutes</span> <span class="sep" aria-hidden="true">/</span> Lose 5 or 10</p>
+                <p>Beat the dealer without going over 21. Dealer stands on 17. Hit or stand; a natural blackjack pays 3:2.</p>
+                <p class="outcome">Win <span>+50 to +300 scrn points</span> <span class="sep" aria-hidden="true">/</span> Lose the wager</p>
               </div>
             </li>
             <li class="game">
               <span class="game-no" aria-hidden="true">04</span>
+              <div>
+                <div class="game-head">
+                  <h3>Mines</h3>
+                  <span class="tag tag-risk">Chance &middot; 13+</span>
+                  <span class="tag">5 mines</span>
+                </div>
+                <p>Five mines hide in a 5x5 grid. Reveal up to 10 safe tiles to raise the multiplier, then cash out before you hit a mine.</p>
+                <p class="outcome">Cash out <span>1.20x to 17.00x</span> <span class="sep" aria-hidden="true">/</span> Hit a mine and lose the wager</p>
+              </div>
+            </li>
+            <li class="game">
+              <span class="game-no" aria-hidden="true">05</span>
+              <div>
+                <div class="game-head">
+                  <h3>Dice</h3>
+                  <span class="tag tag-risk">Chance &middot; 13+</span>
+                  <span class="tag">2 dice</span>
+                </div>
+                <p>Roll two dice. Bet Under 7, Exactly 7 or Over 7. Under or Over pays 2.30x; Exactly 7 pays 5.76x.</p>
+                <p class="outcome">Win <span>up to 5.76x your wager</span> <span class="sep" aria-hidden="true">/</span> Lose the wager</p>
+              </div>
+            </li>
+            <li class="game">
+              <span class="game-no" aria-hidden="true">06</span>
+              <div>
+                <div class="game-head">
+                  <h3>Crash</h3>
+                  <span class="tag tag-risk">Chance &middot; 13+</span>
+                  <span class="tag">Cash out any time</span>
+                </div>
+                <p>The multiplier climbs from 1.00x. Tap Cash out before it crashes to keep your wager times the multiplier. If it crashes first, the wager is gone.</p>
+                <p class="outcome">Cash out <span>wager &times; multiplier</span> <span class="sep" aria-hidden="true">/</span> Crash and lose the wager</p>
+              </div>
+            </li>
+            <li class="game">
+              <span class="game-no" aria-hidden="true">07</span>
+              <div>
+                <div class="game-head">
+                  <h3>Double or Nothing</h3>
+                  <span class="tag tag-risk">Chance &middot; 13+</span>
+                  <span class="tag">45% win</span>
+                </div>
+                <p>Wager 50, 100 or 200 scrn points from your balance. Win: you get double your wager back. Lose: the wager is gone.</p>
+                <p class="outcome">Win <span>+50 to +200 scrn points</span> <span class="sep" aria-hidden="true">/</span> Lose the wager</p>
+              </div>
+            </li>
+            <li class="game">
+              <span class="game-no" aria-hidden="true">08</span>
               <div>
                 <div class="game-head">
                   <h3>High Stakes Mode</h3>
@@ -243,7 +441,7 @@
                 </div>
                 <p>Wager your entire balance. Win: it doubles. Lose: it goes to zero. The app asks you to confirm first.</p>
                 <p class="outcome">Win <span>balance &times; 2</span> <span class="sep" aria-hidden="true">/</span> Lose everything</p>
-                <p class="game-warn">You can lose all your minutes.</p>
+                <p class="game-warn">You can lose all your scrn points.</p>
               </div>
             </li>
           </ol>
@@ -255,15 +453,15 @@
             <div class="shield-screen" aria-hidden="true">
               <svg class="shield-mark" viewBox="0 0 96 96"><use href="#logo-mark"/></svg>
               <p class="shield-brand">LockItAll</p>
-              <p class="shield-title">You are out of minutes</p>
-              <p class="shield-sub">Chrome is locked while you have 0 minutes.</p>
-              <p class="shield-balance"><span class="num">0</span><span class="unit">minutes</span></p>
-              <p class="shield-copy">Win minutes in the arcade to open your apps again.</p>
-              <p class="shield-btn primary">Play Arcade (+10)</p>
-              <p class="shield-btn outline">Skill Challenge (+15)</p>
+              <p class="shield-title">You are out of screen time</p>
+              <p class="shield-sub">Chrome is locked until you convert scrn points to screen time.</p>
+              <p class="shield-balance"><span class="num">0</span><span class="unit">scrn points</span></p>
+              <p class="shield-copy">Do a habit task or win in the arcade, then convert scrn points to screen time. 10 scrn points = 1 minute.</p>
+              <p class="shield-btn primary">Habits: earn scrn points</p>
+              <p class="shield-btn outline">Convert scrn points to screen time</p>
               <p class="shield-foot">Synced to your account<br>Turn it off in Settings any time</p>
             </div>
-            <figcaption>Fig. 1. The shield as it appears over a blocked app when the balance is zero. A "Double or Nothing" button appears only when the balance is above zero.</figcaption>
+            <figcaption>Fig. 1. The shield as it appears over a blocked app when your screen time is 0. A chance-game button appears only with 50 scrn points or more.</figcaption>
           </div>
         </figure>
       </div>
@@ -271,18 +469,18 @@
   </section>
 
   <!-- ============================================================
-       03 Privacy
+       04 Privacy
        ============================================================ -->
   <section class="band" id="privacy" aria-labelledby="privacy-title">
     <div class="wrap">
       <div class="privacy-grid">
         <div>
-          <p class="kicker"><span class="kicker-no">03</span> Privacy</p>
+          <p class="kicker"><span class="kicker-no">04</span> Privacy</p>
           <h2 id="privacy-title">Your data, in plain words.</h2>
-          <p class="section-lead">LockItAll keeps your minutes and block list on your phone and syncs them to your account. It cannot read your messages or see what you type.</p>
+          <p class="section-lead">LockItAll keeps your scrn points and block list on your phone and syncs them to your account. Proof photos are checked on your phone and sent to Groq's API for a second check. It cannot read your messages or see what you type.</p>
           <blockquote class="privacy-plate">
             <p class="mono-label amber">The app's privacy promise</p>
-            LockItAll keeps your minutes and block list on this phone and syncs them to your account. It does not read your messages or see what you type.
+            LockItAll keeps your scrn points and block list on this phone and syncs them to your account. Proof photos are checked on your phone and sent to Groq's API. Journal and gratitude words are never saved. It does not read your messages or see what you type.
           </blockquote>
           <p class="site-note">Sign-in happens only inside the app. This website has no accounts and does not track you. Read the <a href="privacy.html">Privacy Policy</a> and <a href="terms.html">Terms</a>.</p>
         </div>
@@ -291,7 +489,10 @@
           <h3 class="col-title">What the app never does</h3>
           <ul class="never">
             <li>Does not read your messages or see what you type.</li>
-            <li>Does not collect your contacts, photos or location.</li>
+            <li>Does not store your proof photos. Each photo is deleted after the check.</li>
+            <li>Does not record push-up video. Camera frames stay in memory on the phone.</li>
+            <li>Does not save your journal or gratitude words.</li>
+            <li>Does not collect your contacts or location.</li>
             <li>Does not block Settings, the phone dialer or emergency screens.</li>
             <li>No ads, analytics or trackers in the app right now.</li>
             <li>No payments. The chance games are just for fun.</li>
@@ -309,7 +510,15 @@
         <tbody>
           <tr>
             <th scope="row">Internet</th>
-            <td>Used only for sign-in and for syncing your minutes and block list with your account (Google Firebase).</td>
+            <td>Used for sign-in, for syncing your scrn points and block list with your account (Google Firebase), and for the AI photo check (Cloudflare Worker proxy to the Groq API).</td>
+          </tr>
+          <tr>
+            <th scope="row">Camera <span class="tag">Optional</span></th>
+            <td>Counts push-ups with the front camera and takes proof photos for touch grass, make your bed and clean your room. Only asked when you start one of those tasks.</td>
+          </tr>
+          <tr>
+            <th scope="row">Activity recognition <span class="tag">Optional</span></th>
+            <td>Reads the phone's step sensor for the daily steps task. The step count stays on your phone.</td>
           </tr>
           <tr>
             <th scope="row">Usage access</th>
@@ -329,31 +538,47 @@
   </section>
 
   <!-- ============================================================
-       04 FAQ
+       05 FAQ
        ============================================================ -->
   <section class="section" id="faq" aria-labelledby="faq-title">
     <div class="wrap faq-grid">
       <header class="faq-intro">
-        <p class="kicker"><span class="kicker-no">04</span> FAQ</p>
+        <p class="kicker"><span class="kicker-no">05</span> FAQ</p>
         <h2 id="faq-title">Questions people ask before installing.</h2>
       </header>
 
       <div class="faq">
         <details>
           <summary>Is it free?</summary>
-          <p>Yes. LockItAll is free while in beta. There are no purchases and no subscriptions.</p>
+          <p>Yes. LockItAll is free while in beta. There are no purchases and no subscriptions. You cannot buy scrn points.</p>
+        </details>
+        <details>
+          <summary>What is scrn points?</summary>
+          <p>scrn points is the token you earn in LockItAll. Convert scrn points to screen time in the Convert tab: 10 scrn points = 1 minute in a blocked app. scrn points has no cash value and cannot be exchanged for money.</p>
+        </details>
+        <details>
+          <summary>How do I earn scrn points?</summary>
+          <p>Two ways. Real-world tasks in the Habits tab: push-ups counted by the camera with a straight body check (10 scrn points per rep, pick your goal), touch grass (20), make your bed (20), clean your room (30), daily steps (10 per 1,000, pick your goal), reading (20), deep breathing (20), journaling (20) and gratitude (20). Most tasks pay once a day; push-ups and steps pay as you go. Or play the arcade: Target Tap pays 60 scrn points, Stop the Bar pays 80 scrn points, and the chance games (Blackjack, Mines, Dice, Crash, Double or Nothing and High Stakes Mode) can win or lose scrn points.</p>
+        </details>
+        <details>
+          <summary>How are photos checked?</summary>
+          <p>Two checks. First, labels on your phone check the picture. Then the photo is sent to Groq's API for a pass or fail verdict. LockItAll deletes the photo after the check and does not keep it. If you are offline, the AI check is skipped and the phone check decides.</p>
+        </details>
+        <details>
+          <summary>How does screen time work?</summary>
+          <p>Earn scrn points, then convert them in the Convert tab: 10 scrn points = 1 minute. The countdown runs only while a blocked app is on screen; it pauses on the home screen and in other apps. When screen time reaches 0, the shield appears.</p>
+        </details>
+        <details>
+          <summary>Can I lose scrn points?</summary>
+          <p>Only in the chance games, and only if you play them. Blackjack, Mines, Dice, Crash, Double or Nothing and High Stakes Mode can take scrn points away. High Stakes can take all of it, so the app asks you to confirm first. Chance games are for users 13 and older and use only virtual scrn points, never real money.</p>
         </details>
         <details>
           <summary>Does the app collect data?</summary>
-          <p>Only what it needs. Your minutes and block list are saved on your phone and synced to your account's private record. LockItAll does not read your messages or see what you type.</p>
+          <p>Only what it needs. Your scrn points, screen time and block list are saved on your phone and synced to your account's private record. Proof photos are sent to Groq's API for the check. Journal and gratitude words and your step count stay on the phone. The app also checks GitHub for a newer release.</p>
         </details>
         <details>
           <summary>Do I need an account?</summary>
-          <p>Yes. Sign in inside the app with Google or an email address and password. This website has no accounts. When you sign out, the shield stops and the local minutes and block list are cleared.</p>
-        </details>
-        <details>
-          <summary>How do minutes work?</summary>
-          <p>Win minutes in the arcade. Each minute of balance gives you one minute in a blocked app. The countdown runs only while a blocked app is on screen; it pauses on the home screen and in other apps. At zero, the shield appears.</p>
+          <p>Yes. Sign in inside the app with Google or an email address and password. This website has no accounts. When you sign out, the shield stops and the local scrn points and block list are cleared.</p>
         </details>
         <details>
           <summary>Where is the APK?</summary>
@@ -361,11 +586,11 @@
         </details>
         <details>
           <summary>Which Android do I need?</summary>
-          <p>Android 8.0 (Oreo) or newer. The app is built for Android 16 (API 36).</p>
+          <p>Android 8.0 (Oreo) or newer. The app is built for Android 16 (API 36). Push-up counting and photo tasks need a camera. Daily steps needs a step sensor.</p>
         </details>
         <details>
           <summary>Will it drain my battery?</summary>
-          <p>LockItAll checks which app is open twice a second and pauses when the screen is off. Sync runs only when your minutes or block list change.</p>
+          <p>LockItAll checks which app is open twice a second and pauses when the screen is off. Sync runs only when your scrn points or block list change. The camera and step sensor are used only while a task is open.</p>
         </details>
         <details>
           <summary>How do I turn it off?</summary>
@@ -389,12 +614,13 @@
           <svg class="brand-mark" viewBox="0 0 96 96" aria-hidden="true"><use href="#logo-mark"/></svg>
           <span class="brand-name">LockItAll</span>
         </a>
-        <p>Lock the apps that steal your time. Win your minutes back in the arcade.</p>
+        <p>Lock the apps that steal your time. Earn your scrn points back with habits and the arcade.</p>
       </div>
       <nav aria-label="Page sections">
         <p class="mono-label">On this page</p>
         <ul>
           <li><a href="#install">Install</a></li>
+          <li><a href="#habits">Habits</a></li>
           <li><a href="#arcade">The arcade</a></li>
           <li><a href="#privacy">Privacy</a></li>
           <li><a href="#faq">FAQ</a></li>
@@ -405,7 +631,7 @@
       <nav aria-label="The app">
         <p class="mono-label">The app</p>
         <ul>
-          <li><a data-apk href="https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.0/LockItAll-v1.apk" rel="noopener">Download APK</a></li>
+          <li><a data-apk href="https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.3/LockItAll-v1.3.apk" rel="noopener">Download APK</a></li>
           <li><a data-release href="https://github.com/kaflesaksham2-spec/lockitall/releases" rel="noopener">GitHub Releases</a></li>
           <li><a href="#privacy">Privacy</a></li>
         </ul>
@@ -415,17 +641,19 @@
         <ul>
           <li><a href="privacy.html">Privacy Policy</a></li>
           <li><a href="terms.html">Terms</a></li>
+          <li><a href="licenses.html">Licenses</a></li>
+          <li><a href="https://github.com/kaflesaksham2-spec/lockitall/issues/new" rel="noopener">Report a bug</a></li>
           <li><a href="https://github.com/kaflesaksham2-spec/lockitall" rel="noopener">GitHub</a></li>
         </ul>
       </div>
     </div>
     <div class="footer-bottom">
       <p>Built by one 17-year-old in Nepal. Free while in beta.</p>
-      <p class="footer-fine">Sign-in and sync use Firebase. This site has no accounts. Type: Barlow Condensed (OFL).</p>
+      <p class="footer-fine">Sign-in, sync and AI photo checks use Google Firebase, Cloudflare and Groq. This site has no accounts. Type: Barlow Condensed (OFL).</p>
     </div>
   </div>
 </footer>
 
-<script src="app.js?v=3" defer></script>
+<script src="app.js?v=5" defer></script>
 </body>
 </html>

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://lockitall.web.app/sitemap.xml

@@ -1,0 +1,143 @@
+package com.lockitall.app.data
+
+import android.graphics.Bitmap
+import android.util.Base64
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.label.ImageLabeling
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
+import com.lockitall.app.BuildConfig
+import com.lockitall.app.util.await
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+
+/**
+ * Photo proof check for the habit tasks.
+ *
+ * Two checks run on every photo:
+ *  1. On the phone: ML Kit image labels (works offline).
+ *  2. AI: the photo is sent to the LockItAll proxy, which verifies the signed-in
+ *     user and asks Groq for a pass or fail verdict. This is skipped when the
+ *     phone is offline, no proxy URL is set, or nobody is signed in.
+ *
+ * A photo passes when at least one check says yes. The result shows both checks.
+ */
+object PhotoCheck {
+
+    // Tried in order. The second one is the fallback when the first is busy or unavailable.
+    private val MODELS = listOf("meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct")
+    private const val MAX_SIDE = 1024
+
+    data class Verdict(
+        val onDevicePass: Boolean?,
+        val aiPass: Boolean?,
+        val labels: List<String>,
+        val aiNote: String,
+        val aiSkipped: Boolean
+    ) {
+        val passed: Boolean get() = onDevicePass == true || aiPass == true
+    }
+
+    suspend fun check(bitmap: Bitmap, habit: Habit): Verdict {
+        val scaled = scale(bitmap)
+        val labels = onDeviceLabels(scaled)
+        val lower = labels.map { it.lowercase(Locale.US) }
+        val devicePass = lower.any { label -> habit.photoWords.any { word -> label == word || label.contains(word) } }
+
+        val proxyUrl = BuildConfig.PHOTO_CHECK_URL
+        if (proxyUrl.isBlank()) {
+            return Verdict(devicePass, null, labels, "", aiSkipped = true)
+        }
+        val token = runCatching {
+            AuthRepo.auth().currentUser?.getIdToken(false)?.await()?.token
+        }.getOrNull()
+        if (token.isNullOrBlank()) {
+            return Verdict(devicePass, null, labels, "", aiSkipped = true)
+        }
+        val ai = MODELS.firstNotNullOfOrNull { model ->
+            runCatching { askAi(scaled, habit, proxyUrl, token, model) }.getOrNull()
+        }
+        return if (ai == null) {
+            Verdict(devicePass, null, labels, "", aiSkipped = true)
+        } else {
+            Verdict(devicePass, ai.first, labels, ai.second, aiSkipped = false)
+        }
+    }
+
+    private fun scale(source: Bitmap): Bitmap {
+        val w = source.width
+        val h = source.height
+        val max = maxOf(w, h)
+        if (max <= MAX_SIDE) return source
+        val ratio = MAX_SIDE.toFloat() / max
+        return Bitmap.createScaledBitmap(source, (w * ratio).toInt(), (h * ratio).toInt(), true)
+    }
+
+    private suspend fun onDeviceLabels(bitmap: Bitmap): List<String> {
+        return try {
+            val labeler = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
+            val result = labeler.process(InputImage.fromBitmap(bitmap, 0)).await()
+            labeler.close()
+            result.filter { it.confidence >= 0.4f }.map { it.text }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Returns (pass, short note) or null when the AI could not answer. */
+    private suspend fun askAi(
+        bitmap: Bitmap,
+        habit: Habit,
+        proxyUrl: String,
+        token: String,
+        model: String
+    ): Pair<Boolean, String>? =
+        withContext(Dispatchers.IO) {
+            val stream = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 80, stream)
+            val b64 = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
+
+            val prompt = "You check proof photos for a habit app. The task is: ${habit.photoTask}. " +
+                "Look at the photo. Reply with PASS or FAIL on the first line, then a short reason of 12 words or less."
+
+            val content = JSONArray()
+                .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$b64").put("detail", "low")))
+                .put(JSONObject().put("type", "text").put("text", prompt))
+
+            val body = JSONObject()
+                .put("model", model)
+                .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+                .put("temperature", 0)
+                .put("max_tokens", 80)
+
+            val url = URL(proxyUrl)
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+            try {
+                conn.outputStream.use { it.write(body.toString().toByteArray()) }
+                if (conn.responseCode !in 200..299) return@withContext null
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                val reply = JSONObject(text)
+                    .optJSONArray("choices")?.optJSONObject(0)
+                    ?.optJSONObject("message")?.optString("content").orEmpty().trim()
+                if (reply.isEmpty()) return@withContext null
+                val first = reply.lineSequence().first().trim().uppercase(Locale.US)
+                val pass = first.startsWith("PASS")
+                val note = reply.lineSequence().drop(1).joinToString(" ").trim().ifEmpty { first }
+                pass to note.take(120)
+            } finally {
+                conn.disconnect()
+            }
+        }
+}

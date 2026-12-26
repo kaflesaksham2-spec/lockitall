@@ -31,11 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 const val PRIVACY_TEXT =
-    "LockItAll keeps your minutes and block list on this phone and syncs them to your account. It does not read your messages or see what you type."
+    "LockItAll keeps your scrn points and block list on this phone and syncs them to your account. Proof photos are checked on your phone and sent to Groq's API. Journal and gratitude words are never saved. It does not read your messages or see what you type."
 
-/** The minutes balance shown in the top bar: a small counter tab, like on a cabinet. */
+/** The scrn points balance shown in the top bar: a small counter tab, like on a cabinet. */
 @Composable
-fun BalanceChip(minutes: Int, modifier: Modifier = Modifier) {
+fun BalanceChip(tokens: Int, screenMinutes: Int, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(6.dp),
@@ -47,21 +47,32 @@ fun BalanceChip(minutes: Int, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = minutes.toString(),
+                text = tokens.toString(),
                 color = Amber,
                 fontFamily = Display,
                 fontWeight = FontWeight.Bold,
                 fontSize = 19.sp,
                 lineHeight = 19.sp
             )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = if (minutes == 1) "MIN" else "MINS",
-                color = Muted,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.8.sp
-            )
+            Spacer(Modifier.width(5.dp))
+            Column {
+                Text(
+                    text = "scrn points",
+                    color = Muted,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp,
+                    lineHeight = 11.sp
+                )
+                Text(
+                    text = "${screenMinutes} MIN",
+                    color = Faint,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp,
+                    lineHeight = 10.sp
+                )
+            }
         }
     }
 }
@@ -99,14 +110,13 @@ fun ResultPanel(
     detail: String,
     buttonText: String,
     onButton: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    accent: Color = if (won) WinGreen else Vermilion
 ) {
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         appear.animateTo(1f, tween(durationMillis = 180))
     }
-
-    val accent = if (won) WinGreen else Vermilion
 
     Column(
         modifier = modifier

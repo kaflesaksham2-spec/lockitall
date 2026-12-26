@@ -3,7 +3,8 @@ rules_version = '2';
 // LockItAll account data.
 //
 // Each signed-in user has one private record: users/{uid}
-//   minutes     int    the current minutes balance
+//   tokens      int    current scrn points balance (10 scrn points = 1 minute)
+//   screenMinutes int  screen time in minutes, converted from scrn points
 //   blockedApps list   package names of the blocked apps
 //   updatedAt   time   server time of the last write
 //
@@ -20,10 +21,13 @@ service cloud.firestore {
 
       function isValidRecord() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['minutes', 'blockedApps', 'updatedAt'])
-          && d.minutes is int
-          && d.minutes >= 0
-          && d.minutes <= 100000
+        return d.keys().hasOnly(['tokens', 'screenMinutes', 'blockedApps', 'updatedAt'])
+          && d.tokens is int
+          && d.tokens >= 0
+          && d.tokens <= 1000000
+          && d.screenMinutes is int
+          && d.screenMinutes >= 0
+          && d.screenMinutes <= 1000000
           && d.blockedApps is list
           && d.blockedApps.size() <= 300
           && d.updatedAt == request.time;

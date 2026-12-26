@@ -18,6 +18,13 @@ val keystoreProps = Properties().apply {
     }
 }
 
+// Photo-check proxy URL, from local.properties (not committed).
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) FileInputStream(f).use { load(it) }
+}
+val photoCheckUrl = localProps.getProperty("PHOTO_CHECK_URL") ?: ""
+
 android {
     namespace = "com.lockitall.app"
     compileSdk = 36
@@ -26,9 +33,14 @@ android {
         applicationId = "com.lockitall.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 4
+        versionName = "1.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "PHOTO_CHECK_URL", "\"$photoCheckUrl\"")
+        // Phone ABIs only. Drops the emulator (x86) native libraries and halves the APK size.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {
@@ -62,6 +74,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
@@ -98,10 +111,19 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
+    // Habit tasks: front camera push-up counter and on-device photo labels.
+    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
+    implementation("com.google.mlkit:image-labeling:17.0.9")
+    implementation("androidx.camera:camera-core:1.7.0")
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
+
     // Local test only (not inside the app): runs on a phone or emulator.
     androidTestImplementation(platform("androidx.compose:compose-bom:2025.12.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation("androidx.camera:camera-core:1.7.0")
 }

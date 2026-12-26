@@ -27,6 +27,9 @@ object Keys {
     // "google" or "email": how the person signed in last time.
     val LAST_METHOD = stringPreferencesKey("last_signin_method")
 
+    // Habit ids whose daily payment state is kept and synced.
+    val HABIT_IDS = listOf("pushups", "grass", "bed", "room", "steps", "reading", "breathing", "journal", "gratitude")
+
     // Date (yyyy-MM-dd) when a once-a-day habit was last paid.
     fun habitLast(id: String) = stringPreferencesKey("habit_last_$id")
 

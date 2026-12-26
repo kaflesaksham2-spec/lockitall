@@ -344,11 +344,11 @@ class ShieldService : Service() {
             "${appLabel(pkg)} is locked until you convert scrn points to screen time."
         view.findViewById<TextView>(R.id.shieldBalance).text = "$tokens scrn points"
 
-        // Main buttons: habits, convert to screen time, and chance games with 50+ points.
+        // Main buttons: habits, convert to screen time, and chance games with at least 1 point.
         view.findViewById<View>(R.id.btnArcade).setOnClickListener { openMain(TAB_TASKS) }
         view.findViewById<View>(R.id.btnSkill).setOnClickListener { openMain(TAB_CONVERT) }
         val chance = view.findViewById<View>(R.id.btnChance)
-        chance.visibility = if (tokens >= 50) View.VISIBLE else View.GONE
+        chance.visibility = if (tokens >= 1) View.VISIBLE else View.GONE
         chance.setOnClickListener { openMain(TAB_CHANCE) }
     }
 

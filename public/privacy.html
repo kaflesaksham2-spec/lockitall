@@ -28,20 +28,20 @@
   <p class="updated">Last updated: 26 December 2026</p>
 
   <h2>The short version</h2>
-  <p>LockItAll needs an account inside the app. We store your sign-in email and your app data (scrn points balance, screen time balance and block list) so your progress follows you to a new phone. Proof photos are checked on your phone and sent through LockItAll's photo-check proxy to Groq's API for a pass or fail verdict; we do not keep them. The app checks GitHub for a newer release. We do not read your messages, see what you type, or track where you go.</p>
+  <p>LockItAll needs an account inside the app. We store your sign-in email and your app data (scrn points balance, screen time balance, block list, 13+ setting, chosen goals and daily task progress) so your progress follows you to a new phone. Proof photos are checked on your phone and sent through LockItAll's photo-check proxy to Groq's API for a pass or fail verdict; we do not keep them. The app checks GitHub for a newer release. We do not read your messages, see what you type, or track where you go.</p>
 
   <h2>What we store</h2>
   <ul>
     <li><strong>Sign-in details.</strong> If you sign in with email, we store your email address and a protected password hash. If you sign in with Google, we receive your name, email address and basic profile from Google. We never see your Google password.</li>
-    <li><strong>App data.</strong> Your scrn points balance, your screen time balance (in minutes, converted from scrn points at 10 scrn points = 1 minute) and the list of app package names you chose to block. Together with the time of the last change, this is stored in your private record.</li>
-    <li><strong>Local data.</strong> The same scrn points and screen time balances, block list, setup state, your last sign-in method, your chosen push-up and step goals, and the days each habit task paid out are saved on your phone. Your step count stays on your phone.</li>
+    <li><strong>App data.</strong> Your scrn points balance, your screen time balance (in minutes, converted from scrn points at 10 scrn points = 1 minute), the list of app package names you chose to block, your 13+ age confirmation, your chosen push-up and step goals, and the dates each habit task last paid out. Together with the time of the last change, this is stored in your private record.</li>
+    <li><strong>Local data.</strong> The same account data is saved on your phone, together with the setup state, your last sign-in method, and your step count and daily step claim. Your step count stays on your phone.</li>
   </ul>
 
   <h2>Habit tasks and what they send</h2>
   <ul>
-    <li><strong>Push-ups.</strong> The front camera counts your reps. The frames are checked on the phone and stay in memory. They are not recorded, saved or sent anywhere.</li>
-    <li><strong>Photo tasks (touch grass, make your bed, clean your room).</strong> The photo is first checked on your phone with on-device image labels. Then it is sent with your sign-in token to LockItAll's photo-check proxy on Cloudflare Workers (lockitall-photo.lockitall.workers.dev). The proxy checks that you are signed in, then sends the photo to Groq's API (api.groq.com/openai/v1) with a short question about the task. The answer is a pass or fail verdict. The photo is deleted from the app cache after the check. LockItAll does not keep it. Cloudflare and Groq handle the request under their own terms. If you are offline, the AI check is skipped.</li>
-    <li><strong>Daily steps.</strong> The phone's step sensor is read on the device. Only the count you earned is kept, on the phone only. It is not synced.</li>
+    <li><strong>Push-ups.</strong> The front camera counts your reps. The frames are checked on the phone and stay in memory. They are not recorded, saved or sent anywhere. You can also add or remove a rep by hand in the app.</li>
+    <li><strong>Photo tasks (touch grass, make your bed, clean your room).</strong> The photo gets two checks. On the phone, on-device image labels look at it. The photo is also sent with your sign-in token to LockItAll's photo-check proxy on Cloudflare Workers (lockitall-photo.lockitall.workers.dev). The proxy checks that you are signed in, then sends the photo to Groq's API (api.groq.com/openai/v1) with a strict question about the task. The AI answer (pass or fail) decides when you are online; the on-phone labels are only the fallback when you are offline. The photo is deleted from the app cache after the check. LockItAll does not keep it. Cloudflare and Groq handle the request under their own terms.</li>
+    <li><strong>Daily steps.</strong> The phone's step sensor is read on the device. The step count and daily step claim stay on the phone only. Your step goal is synced with your account data.</li>
     <li><strong>Journaling and gratitude.</strong> The words you type are only shown on screen. They are never saved, synced or sent.</li>
     <li><strong>Timed tasks (reading, deep breathing).</strong> Only the timer runs. No data is collected.</li>
   </ul>
@@ -57,7 +57,7 @@
   <h2>How your data is used</h2>
   <ul>
     <li>To sign you in and keep your account secure.</li>
-    <li>To show your scrn points and screen time balances and block list, and to restore them when you sign in on another phone.</li>
+    <li>To show your scrn points and screen time balances, block list, 13+ setting, goals and daily task progress, and to restore them when you sign in on another phone.</li>
     <li>To check that you really did a habit task, so it can pay scrn points.</li>
     <li>To let the shield work on your phone.</li>
   </ul>
@@ -71,7 +71,7 @@
   <h2>Deleting your data</h2>
   <ul>
     <li>Open LockItAll, tap <strong>Setup</strong>, then <strong>Delete account</strong>. This removes your synced record and your sign-in account. This cannot be undone.</li>
-    <li><strong>Sign out</strong> clears the scrn points and screen time balances and block list from the phone and stops the shield. Your synced record stays for your next sign-in.</li>
+    <li><strong>Sign out</strong> clears your account data from the phone (scrn points, screen time, block list, 13+ setting, goals and daily task progress) and stops the shield. Your synced record stays for your next sign-in.</li>
     <li>You can also ask for deletion by email at <a href="mailto:kaflesaksham2@gmail.com">kaflesaksham2@gmail.com</a>.</li>
   </ul>
 
@@ -79,7 +79,7 @@
   <ul>
     <li><strong>Usage access</strong> lets the app see which app is on screen, so it knows when you open a blocked app.</li>
     <li><strong>Display over other apps</strong> lets the app draw the shield and the minutes timer over a blocked app.</li>
-    <li><strong>Internet</strong> is used for sign-in, sync and the AI photo check.</li>
+    <li><strong>Internet</strong> is used for sign-in, account sync and the AI photo check.</li>
     <li><strong>Camera</strong> (optional) counts push-ups and takes proof photos. It is only used when you start one of those tasks.</li>
     <li><strong>Activity recognition</strong> (optional) reads the step sensor for the daily steps task.</li>
     <li><strong>Notifications</strong> (optional) keeps the shield running in the background.</li>

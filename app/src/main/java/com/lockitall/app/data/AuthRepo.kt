@@ -123,15 +123,28 @@ object AuthRepo {
         }
     }
 
-    suspend fun signOut(context: Context) {
+    /** Removes the signed-in user's synced data from this phone. */
+    private suspend fun clearLocalAccount(context: Context) {
         val app = context.applicationContext
-        // Clear local account data first so it is never pushed for the next user.
         MinutesRepo.setTokens(0)
         MinutesRepo.setScreenMinutes(0)
         app.dataStore.edit { p ->
             p[Keys.BLOCKED] = emptySet()
             p[Keys.AGE_13] = false
+            p.remove(Keys.PUSHUP_GOAL)
+            p.remove(Keys.STEPS_GOAL)
+            p.remove(Keys.STEPS_DAY)
+            p.remove(Keys.STEPS_BASE)
+            p.remove(Keys.STEPS_CLAIMED)
+            p.remove(Keys.habitLast("pushups_paid"))
+            Keys.HABIT_IDS.forEach { id -> p.remove(Keys.habitLast(id)) }
         }
+    }
+
+    suspend fun signOut(context: Context) {
+        val app = context.applicationContext
+        // Clear local account data first so it is never pushed for the next user.
+        clearLocalAccount(app)
         auth().signOut()
         ShieldService.stop(app)
     }
@@ -153,12 +166,7 @@ object AuthRepo {
             }
             throw SignInException("Could not delete the account. Check your connection and try again.")
         }
-        MinutesRepo.setTokens(0)
-        MinutesRepo.setScreenMinutes(0)
-        app.dataStore.edit { p ->
-            p[Keys.BLOCKED] = emptySet()
-            p[Keys.AGE_13] = false
-        }
+        clearLocalAccount(app)
         ShieldService.stop(app)
     }
 

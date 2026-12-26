@@ -57,6 +57,8 @@ import com.lockitall.app.R
 import com.lockitall.app.data.AuthRepo
 import com.lockitall.app.data.Keys
 import com.lockitall.app.data.MinutesRepo
+import com.lockitall.app.data.SyncManager
+import com.lockitall.app.data.SyncStatus
 import com.lockitall.app.data.UpdateChecker
 import com.lockitall.app.data.dataStore
 import com.lockitall.app.service.ShieldService
@@ -275,6 +277,19 @@ private fun UpdateBanner(info: UpdateChecker.Update, onClick: () -> Unit) {
 
 @Composable
 private fun TopBar(tokens: Int, screenMinutes: Int, onOpenSetup: () -> Unit, modifier: Modifier = Modifier) {
+    val sync by SyncManager.status.collectAsState()
+    val syncLabel = when (sync) {
+        SyncStatus.SYNCED -> "SYNCED TO ACCOUNT"
+        SyncStatus.SYNCING -> "SYNCING…"
+        SyncStatus.OFFLINE -> "OFFLINE · WILL SYNC"
+        SyncStatus.SIGNED_OUT -> "LOCAL ONLY"
+    }
+    val syncColor = when (sync) {
+        SyncStatus.SYNCED -> WinGreen
+        SyncStatus.SYNCING -> Amber
+        SyncStatus.OFFLINE -> Vermilion
+        SyncStatus.SIGNED_OUT -> Faint
+    }
     Column(modifier = modifier.fillMaxWidth().background(Ink)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -286,17 +301,27 @@ private fun TopBar(tokens: Int, screenMinutes: Int, onOpenSetup: () -> Unit, mod
                 modifier = Modifier.size(26.dp)
             )
             Spacer(Modifier.width(8.dp))
-            Text(
-                text = "LOCKITALL",
-                color = Amber,
-                fontFamily = Display,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.6.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "LOCKITALL",
+                    color = Amber,
+                    fontFamily = Display,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.6.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = syncLabel,
+                    color = syncColor,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.7.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             BalanceChip(tokens, screenMinutes)
             TextButton(onClick = onOpenSetup) {
                 Text("Setup", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)

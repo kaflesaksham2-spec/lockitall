@@ -3,13 +3,18 @@ rules_version = '2';
 // LockItAll account data.
 //
 // Each signed-in user has one private record: users/{uid}
-//   tokens      int    current scrn points balance (10 scrn points = 1 minute)
-//   screenMinutes int  screen time in minutes, converted from scrn points
-//   blockedApps list   package names of the blocked apps
-//   updatedAt   time   server time of the last write
+//   tokens        int    current scrn points balance (10 scrn points = 1 minute)
+//   screenMinutes int    screen time in minutes, converted from scrn points
+//   blockedApps   list   package names of the blocked apps
+//   age13         bool   chance games age confirmation
+//   pushupGoal    int    chosen push-up goal
+//   stepsGoal     int    chosen daily step goal
+//   habitDays     map    habit id -> last date (yyyy-MM-dd) it paid out
+//   updatedAt     time   server time of the last write
 //
 // - A signed-in user can read, create, update and delete only their own record.
-// - The fields and sizes are checked on every write.
+// - The fields and sizes are checked on every write. The newer fields are
+//   optional so older app versions can still write their core record.
 // - Nothing else in the database can be read or written from the app or a browser.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -21,7 +26,10 @@ service cloud.firestore {
 
       function isValidRecord() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['tokens', 'screenMinutes', 'blockedApps', 'updatedAt'])
+        return d.keys().hasOnly([
+            'tokens', 'screenMinutes', 'blockedApps', 'age13',
+            'pushupGoal', 'stepsGoal', 'habitDays', 'updatedAt'
+          ])
           && d.tokens is int
           && d.tokens >= 0
           && d.tokens <= 1000000
@@ -30,6 +38,10 @@ service cloud.firestore {
           && d.screenMinutes <= 1000000
           && d.blockedApps is list
           && d.blockedApps.size() <= 300
+          && (!('age13' in d) || d.age13 is bool)
+          && (!('pushupGoal' in d) || (d.pushupGoal is int && d.pushupGoal >= 1 && d.pushupGoal <= 1000))
+          && (!('stepsGoal' in d) || (d.stepsGoal is int && d.stepsGoal >= 1000 && d.stepsGoal <= 100000))
+          && (!('habitDays' in d) || (d.habitDays is map && d.habitDays.keys().size() <= 20))
           && d.updatedAt == request.time;
       }
 

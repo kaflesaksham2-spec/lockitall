@@ -22,16 +22,19 @@ import java.util.Locale
  * Two checks run on every photo:
  *  1. On the phone: ML Kit image labels (works offline).
  *  2. AI: the photo is sent to the LockItAll proxy, which verifies the signed-in
- *     user and asks Groq for a pass or fail verdict. This is skipped when the
- *     phone is offline, no proxy URL is set, or nobody is signed in.
+ *     user and asks Groq for a strict pass or fail verdict.
  *
- * A photo passes when at least one check says yes. The result shows both checks.
+ * When the AI check runs, its verdict decides. The phone labels are a fallback
+ * for offline use only, so a loose label match cannot pass an unrelated photo.
  */
 object PhotoCheck {
 
     // Tried in order. The second one is the fallback when the first is busy or unavailable.
-    private val MODELS = listOf("meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct")
-    private const val MAX_SIDE = 1024
+    private val MODELS = listOf(
+        "meta-llama/llama-4-scout-17b-16e-instruct",
+        "meta-llama/llama-4-maverick-17b-128e-instruct"
+    )
+    private const val MAX_SIDE = 1280
 
     data class Verdict(
         val onDevicePass: Boolean?,
@@ -40,7 +43,9 @@ object PhotoCheck {
         val aiNote: String,
         val aiSkipped: Boolean
     ) {
-        val passed: Boolean get() = onDevicePass == true || aiPass == true
+        /** The AI verdict is the real check; phone labels only decide when AI did not run. */
+        val passed: Boolean
+            get() = if (!aiSkipped && aiPass != null) aiPass == true else onDevicePass == true
     }
 
     suspend fun check(bitmap: Bitmap, habit: Habit): Verdict {
@@ -99,27 +104,50 @@ object PhotoCheck {
     ): Pair<Boolean, String>? =
         withContext(Dispatchers.IO) {
             val stream = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 80, stream)
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, stream)
             val b64 = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
 
-            val prompt = "You check proof photos for a habit app. The task is: ${habit.photoTask}. " +
-                "Look at the photo. Reply with PASS or FAIL on the first line, then a short reason of 12 words or less."
+            val prompt = buildString {
+                append("You are the strict proof-photo checker for LockItAll, a habit app. ")
+                append("The user claims they completed this task: ${habit.photoTask}. ")
+                append("Examine the actual photo carefully. ")
+                append("Answer PASS only if the photo clearly and genuinely shows the required result of the task. ")
+                append("Answer FAIL if the main subject is missing, mostly hidden, too dark or blurry to judge, ")
+                append("shows a different or unrelated thing, or looks like a photo of a screen or a stock image. ")
+                append("A single related object in the background is not enough. ")
+                append("Reply on the first line with exactly PASS or FAIL. ")
+                append("On the second line, give one short reason of 15 words or less.")
+            }
 
             val content = JSONArray()
-                .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$b64").put("detail", "low")))
+                .put(
+                    JSONObject()
+                        .put("type", "image_url")
+                        .put(
+                            "image_url",
+                            JSONObject()
+                                .put("url", "data:image/jpeg;base64,$b64")
+                                .put("detail", "high")
+                        )
+                )
                 .put(JSONObject().put("type", "text").put("text", prompt))
 
             val body = JSONObject()
-                .put("model", model)
-                .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+                .put(
+                    "model", model
+                )
+                .put(
+                    "messages",
+                    JSONArray().put(JSONObject().put("role", "user").put("content", content))
+                )
                 .put("temperature", 0)
-                .put("max_tokens", 80)
+                .put("max_tokens", 120)
 
             val url = URL(proxyUrl)
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 15_000
-                readTimeout = 30_000
+                readTimeout = 35_000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Authorization", "Bearer $token")
@@ -132,10 +160,28 @@ object PhotoCheck {
                     .optJSONArray("choices")?.optJSONObject(0)
                     ?.optJSONObject("message")?.optString("content").orEmpty().trim()
                 if (reply.isEmpty()) return@withContext null
-                val first = reply.lineSequence().first().trim().uppercase(Locale.US)
-                val pass = first.startsWith("PASS")
-                val note = reply.lineSequence().drop(1).joinToString(" ").trim().ifEmpty { first }
-                pass to note.take(120)
+
+                val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                val first = lines.firstOrNull().orEmpty()
+                val passWord = Regex("\\bPASS\\b", RegexOption.IGNORE_CASE)
+                val failWord = Regex("\\bFAIL\\b", RegexOption.IGNORE_CASE)
+                val pass = when {
+                    failWord.containsMatchIn(first) && !passWord.containsMatchIn(first) -> false
+                    passWord.containsMatchIn(first) && !failWord.containsMatchIn(first) -> true
+                    failWord.containsMatchIn(first) && passWord.containsMatchIn(first) ->
+                        first.indexOf("PASS", ignoreCase = true) < first.indexOf("FAIL", ignoreCase = true)
+                    else -> {
+                        // The model wrote prose first. Use the whole reply, and fail on doubt.
+                        passWord.containsMatchIn(reply) && !failWord.containsMatchIn(reply)
+                    }
+                }
+                val note = if (passWord.containsMatchIn(first) || failWord.containsMatchIn(first)) {
+                    lines.drop(1).joinToString(" ")
+                } else {
+                    reply.replace('\n', ' ')
+                }
+                val verdictText = (if (pass) "PASS · " else "FAIL · ") + note
+                pass to verdictText.take(140)
             } finally {
                 conn.disconnect()
             }

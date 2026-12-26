@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lockitall.app.R
+import com.lockitall.app.data.SyncManager
+import com.lockitall.app.data.SyncStatus
 import kotlinx.coroutines.launch
 
 @Composable
@@ -57,6 +60,19 @@ fun SetupScreen(
     val ready = hasUsage && hasOverlay
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val sync by SyncManager.status.collectAsState()
+    val syncLabel = when (sync) {
+        SyncStatus.SYNCED -> "Synced to your account"
+        SyncStatus.SYNCING -> "Syncing to your account…"
+        SyncStatus.OFFLINE -> "Offline — changes sync when the connection returns"
+        SyncStatus.SIGNED_OUT -> "Not synced"
+    }
+    val syncColor = when (sync) {
+        SyncStatus.SYNCED -> WinGreen
+        SyncStatus.SYNCING -> Amber
+        SyncStatus.OFFLINE -> Vermilion
+        SyncStatus.SIGNED_OUT -> Faint
+    }
     var confirmingDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var accountMessage by remember { mutableStateOf<String?>(null) }
@@ -195,6 +211,9 @@ fun SetupScreen(
             color = Paper,
             fontSize = 14.sp
         )
+        Spacer(Modifier.height(2.dp))
+        Text(syncLabel, color = syncColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(
                 onClick = {
@@ -224,7 +243,7 @@ fun SetupScreen(
             ) {
                 Column(Modifier.padding(12.dp)) {
                     Text(
-                        text = "Delete your account and its synced minutes and block list? This cannot be undone.",
+                        text = "Delete your account and its synced data (scrn points, screen time, block list, goals and habit progress)? This cannot be undone.",
                         color = Paper,
                         fontSize = 13.sp,
                         lineHeight = 18.sp

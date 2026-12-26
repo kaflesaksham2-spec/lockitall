@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -175,7 +176,7 @@ fun HabitsScreen() {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Photo tasks: the photo is checked on your phone and sent to Groq's API. Journal and gratitude words stay on screen and are never saved or sent. The step count stays on your phone.",
+            text = "Your scrn points, 13+ setting, goals and daily task progress sync to your account. Photo tasks: the photo is checked on your phone and sent to Groq's API. Journal and gratitude words stay on screen and are never saved or sent. The step count stays on your phone.",
             color = Faint,
             fontSize = 11.sp,
             lineHeight = 16.sp
@@ -236,16 +237,41 @@ private fun HabitDialog(habit: Habit, onDismiss: () -> Unit, onRefresh: () -> Un
 // Push-ups: front camera + on-device pose detection counts the reps
 // ---------------------------------------------------------------------------
 
-private data class PushupForm(val elbow: Float?, val body: Float?) {
-    val bodyStraight: Boolean get() = body != null && body >= 165f
+private const val PUSHUP_MIN_STRAIGHT = 160f
+
+private data class PushupForm(
+    val elbow: Float? = null,
+    val body: Float? = null,
+    val armsTracked: Boolean = false
+) {
+    val bodyStraight: Boolean get() = body != null && body >= PUSHUP_MIN_STRAIGHT
     val proper: Boolean get() = bodyStraight && elbow != null
+}
+
+private data class PushupUpdate(
+    val reps: Int = 0,
+    val elbow: Float? = null,
+    val body: Float? = null,
+    val down: Boolean = false,
+    val armsTracked: Boolean = false
+) {
+    val bodyStraight: Boolean get() = body != null && body >= PUSHUP_MIN_STRAIGHT
 }
 
 @OptIn(ExperimentalGetImage::class)
 private class PushupAnalyzer(
     private val detector: com.google.mlkit.vision.pose.PoseDetector,
-    private val onForm: (PushupForm?) -> Unit
+    private val onUpdate: (PushupUpdate) -> Unit
 ) : ImageAnalysis.Analyzer {
+
+    private var reps = 0
+    private var down = false
+    private var lastRepAt = 0L
+    private var lastStraightAt = 0L
+    private var lastSeenAt = 0L
+    private var smoothElbow: Float? = null
+    private var smoothBody: Float? = null
+
     override fun analyze(imageProxy: ImageProxy) {
         val media = imageProxy.image
         if (media == null) {
@@ -254,56 +280,111 @@ private class PushupAnalyzer(
         }
         val input = InputImage.fromMediaImage(media, imageProxy.imageInfo.rotationDegrees)
         detector.process(input)
-            .addOnSuccessListener { pose -> onForm(readForm(pose)) }
+            .addOnSuccessListener { pose -> handle(pose) }
             .addOnCompleteListener { imageProxy.close() }
     }
 
-    /** Reads the elbow angle and the shoulder-hip-leg body line. */
-    private fun readForm(pose: Pose): PushupForm? {
-        val elbow = averageAngle(
-            pose,
-            listOf(
-                Triple(PoseLandmark.LEFT_SHOULDER, PoseLandmark.LEFT_ELBOW, PoseLandmark.LEFT_WRIST),
-                Triple(PoseLandmark.RIGHT_SHOULDER, PoseLandmark.RIGHT_ELBOW, PoseLandmark.RIGHT_WRIST)
+    private fun handle(pose: Pose) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val elbow = elbowAngle(pose)
+        val body = bodyAngle(pose)
+        if (elbow == null && body == null) {
+            // Lost tracking: drop only a half-done rep, never the count.
+            if (now - lastSeenAt > 1200L) down = false
+            onUpdate(PushupUpdate(reps = reps, elbow = smoothElbow, body = smoothBody, down = down, armsTracked = false))
+            return
+        }
+        lastSeenAt = now
+        smoothElbow = if (elbow == null) smoothElbow else smooth(smoothElbow, elbow)
+        smoothBody = if (body == null) smoothBody else smooth(smoothBody, body)
+        updateCounter(now)
+        onUpdate(
+            PushupUpdate(
+                reps = reps,
+                elbow = smoothElbow,
+                body = smoothBody,
+                down = down,
+                armsTracked = smoothElbow != null
             )
         )
-        val body = averageAngle(
-            pose,
-            listOf(
-                Triple(PoseLandmark.LEFT_SHOULDER, PoseLandmark.LEFT_HIP, PoseLandmark.LEFT_ANKLE),
-                Triple(PoseLandmark.RIGHT_SHOULDER, PoseLandmark.RIGHT_HIP, PoseLandmark.RIGHT_ANKLE),
-                Triple(PoseLandmark.LEFT_SHOULDER, PoseLandmark.LEFT_HIP, PoseLandmark.LEFT_KNEE),
-                Triple(PoseLandmark.RIGHT_SHOULDER, PoseLandmark.RIGHT_HIP, PoseLandmark.RIGHT_KNEE)
-            )
-        )
-        if (elbow == null && body == null) return null
-        return PushupForm(elbow, body)
     }
 
-    private fun averageAngle(pose: Pose, points: List<Triple<Int, Int, Int>>): Float? {
-        val angles = points.mapNotNull { (a, b, c) ->
-            val p1 = pose.getPoseLandmark(a) ?: return@mapNotNull null
-            val p2 = pose.getPoseLandmark(b) ?: return@mapNotNull null
-            val p3 = pose.getPoseLandmark(c) ?: return@mapNotNull null
-            if (p1.inFrameLikelihood < 0.5f || p2.inFrameLikelihood < 0.5f || p3.inFrameLikelihood < 0.5f) {
-                return@mapNotNull null
-            }
-            angleDeg(
-                p1.position.x - p2.position.x,
-                p1.position.y - p2.position.y,
-                p3.position.x - p2.position.x,
-                p3.position.y - p2.position.y
-            )
+    /** Smooths small frame-to-frame jumps; a single bad frame cannot reset the rep. */
+    private fun smooth(previous: Float?, fresh: Float): Float {
+        if (previous == null) return fresh
+        val delta = fresh - previous
+        return if (kotlin.math.abs(delta) > 35f) fresh else previous + delta * 0.45f
+    }
+
+    private fun updateCounter(now: Long) {
+        val elbow = smoothElbow ?: return
+        val body = smoothBody
+        val straight = body != null && body >= PUSHUP_MIN_STRAIGHT
+        if (straight) lastStraightAt = now
+        // A short dip below 160 while moving still counts as a straight body.
+        val recentStraight = now - lastStraightAt <= 600L
+
+        if (elbow < 100f && recentStraight) down = true
+        if (down && elbow > 150f && recentStraight && now - lastRepAt > 400L) {
+            reps += 1
+            down = false
+            lastRepAt = now
         }
+        // Only throw away a half-done rep when the body line is wrong for a while.
+        if (down && !straight && now - lastStraightAt > 900L) down = false
+    }
+
+    private fun lm(pose: Pose, type: Int): Offset? {
+        val landmark = pose.getPoseLandmark(type) ?: return null
+        // 0.35 keeps arms and legs tracked in normal room light and at angles.
+        if (landmark.inFrameLikelihood < 0.35f) return null
+        return Offset(landmark.position.x, landmark.position.y)
+    }
+
+    private fun angleAt(a: Offset?, b: Offset?, c: Offset?): Float? {
+        if (a == null || b == null || c == null) return null
+        val ax = a.x - b.x
+        val ay = a.y - b.y
+        val cx = c.x - b.x
+        val cy = c.y - b.y
+        val magA = sqrt(ax * ax + ay * ay)
+        val magC = sqrt(cx * cx + cy * cy)
+        if (magA < 0.001f || magC < 0.001f) return null
+        val cos = ((ax * cx + ay * cy) / (magA * magC)).coerceIn(-1f, 1f)
+        return Math.toDegrees(acos(cos.toDouble())).toFloat()
+    }
+
+    /** Elbow angle: one arm is enough when the other arm is hidden. */
+    private fun elbowAngle(pose: Pose): Float? {
+        val angles = listOf(
+            angleAt(lm(pose, PoseLandmark.LEFT_SHOULDER), lm(pose, PoseLandmark.LEFT_ELBOW), lm(pose, PoseLandmark.LEFT_WRIST)),
+            angleAt(lm(pose, PoseLandmark.RIGHT_SHOULDER), lm(pose, PoseLandmark.RIGHT_ELBOW), lm(pose, PoseLandmark.RIGHT_WRIST))
+        ).filterNotNull()
         return if (angles.isEmpty()) null else angles.average().toFloat()
     }
 
-    private fun angleDeg(ax: Float, ay: Float, bx: Float, by: Float): Float {
-        val magA = sqrt(ax * ax + ay * ay)
-        val magB = sqrt(bx * bx + by * by)
-        if (magA == 0f || magB == 0f) return Float.NaN
-        val cos = ((ax * bx + ay * by) / (magA * magB)).coerceIn(-1f, 1f)
-        return Math.toDegrees(acos(cos.toDouble())).toFloat()
+    /**
+     * Body line: shoulder-hip-ankle when the feet are in frame, and
+     * shoulder-hip-knee as a fallback when the phone only sees to the knees.
+     */
+    private fun bodyAngle(pose: Pose): Float? {
+        val left = sideBody(pose, PoseLandmark.LEFT_SHOULDER, PoseLandmark.LEFT_HIP, PoseLandmark.LEFT_KNEE, PoseLandmark.LEFT_ANKLE)
+        val right = sideBody(pose, PoseLandmark.RIGHT_SHOULDER, PoseLandmark.RIGHT_HIP, PoseLandmark.RIGHT_KNEE, PoseLandmark.RIGHT_ANKLE)
+        val angles = listOfNotNull(left, right)
+        return if (angles.isEmpty()) null else angles.average().toFloat()
+    }
+
+    private fun sideBody(pose: Pose, shoulder: Int, hip: Int, knee: Int, ankle: Int): Float? {
+        val s = lm(pose, shoulder)
+        val h = lm(pose, hip)
+        val k = lm(pose, knee)
+        val a = lm(pose, ankle)
+        val angles = listOfNotNull(
+            angleAt(s, h, a),
+            angleAt(s, h, k),
+            angleAt(h, k, a)
+        )
+        return if (angles.isEmpty()) null else angles.average().toFloat()
     }
 }
 
@@ -314,14 +395,16 @@ private fun PushupTask(habit: Habit) {
     val scope = rememberCoroutineScope()
     var hasCam by remember { mutableStateOf(hasPermission(context, Manifest.permission.CAMERA)) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> hasCam = granted }
-    var form by remember { mutableStateOf<PushupForm?>(null) }
-    var reps by remember { mutableIntStateOf(0) }
-    var down by remember { mutableStateOf(false) }
+    var update by remember { mutableStateOf(PushupUpdate()) }
+    var manualReps by remember { mutableIntStateOf(0) }
+    var session by remember { mutableIntStateOf(0) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
     var goal by remember { mutableIntStateOf(HabitRepo.PUSHUP_DEFAULT_GOAL) }
     var earned by remember { mutableStateOf<Int?>(null) }
     val previewView = remember {
         PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
     }
+    val reps = (update.reps + manualReps).coerceAtLeast(0)
 
     LaunchedEffect(Unit) { goal = HabitRepo.pushupGoal(context) }
     LaunchedEffect(hasCam) {
@@ -336,7 +419,13 @@ private fun PushupTask(habit: Habit) {
                 title = "You did $reps proper push-ups",
                 detail = "New balance includes ${earned ?: 0} scrn points. Convert them in the Convert tab. 10 scrn points = 1 minute.",
                 buttonText = "Done",
-                onButton = { earned = null; reps = 0; down = false; form = null }
+                onButton = {
+                    earned = null
+                    manualReps = 0
+                    update = PushupUpdate()
+                    cameraError = null
+                    session += 1
+                }
             )
         }
         return
@@ -355,28 +444,14 @@ private fun PushupTask(habit: Habit) {
         return
     }
 
-    LaunchedEffect(form) {
-        val current = form
-        if (current == null || !current.proper) {
-            down = false
-            return@LaunchedEffect
-        }
-        val elbow = current.elbow ?: return@LaunchedEffect
-        if (elbow < 100f) down = true
-        if (elbow > 150f && down) {
-            down = false
-            reps += 1
-        }
-    }
-
-    // Bind the camera once. Re-binding on every state change broke the counter.
-    DisposableEffect(hasCam, lifecycleOwner) {
+    // Bind the camera once per session. A new session starts from zero reps.
+    DisposableEffect(hasCam, lifecycleOwner, session) {
         if (!hasCam) return@DisposableEffect onDispose { }
         var provider: ProcessCameraProvider? = null
         var detector: com.google.mlkit.vision.pose.PoseDetector? = null
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
-            runCatching {
+            try {
                 val p = future.get()
                 provider = p
                 val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
@@ -387,9 +462,12 @@ private fun PushupTask(habit: Habit) {
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
-                    .also { it.setAnalyzer(ContextCompat.getMainExecutor(context), PushupAnalyzer(d) { f -> form = f }) }
+                    .also { it.setAnalyzer(ContextCompat.getMainExecutor(context), PushupAnalyzer(d) { u -> update = u }) }
                 p.unbindAll()
                 p.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis)
+                cameraError = null
+            } catch (_: Exception) {
+                cameraError = "Could not start the front camera. Close other camera apps and try again."
             }
         }, ContextCompat.getMainExecutor(context))
         onDispose {
@@ -425,37 +503,61 @@ private fun PushupTask(habit: Habit) {
                 .border(1.dp, LineColor, RoundedCornerShape(10.dp))
         ) {
             AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+            if (cameraError != null) {
+                Text(
+                    text = cameraError ?: "",
+                    color = Vermilion,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.Center).padding(16.dp)
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
-        val current = form
+        val current = update
         Text(
             text = when {
-                current == null -> "Set the phone so your whole body is in view."
+                cameraError != null -> cameraError ?: ""
+                current.body == null && current.elbow == null -> "Set the phone so your whole body is in view."
                 current.body == null -> "Show your shoulders, hips and legs in the frame."
                 !current.bodyStraight -> "Keep your body straight — hips up or down does not count."
                 current.elbow == null -> "Keep your arms in view."
-                down -> "Down… now push up."
+                current.down -> "Down… now push up."
                 else -> "Push up to start a rep."
             },
-            color = if (current != null && !current.bodyStraight) Vermilion else Muted,
+            color = if (cameraError != null || (current.body != null && !current.bodyStraight)) Vermilion else Muted,
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-        current?.body?.let { body ->
+        current.body?.let { body ->
             Text(
-                text = "Body line: ${body.toInt()}° (straight = 165° or more)",
+                text = "Body line: ${body.toInt()}° (straight = ${PUSHUP_MIN_STRAIGHT.toInt()}° or more)" +
+                    (current.elbow?.let { " · Elbow: ${it.toInt()}°" } ?: ""),
                 color = if (current.bodyStraight) WinGreen else Vermilion,
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Camera missed one?", color = Faint, fontSize = 12.sp)
+            TextButton(onClick = { if (reps > 0) manualReps -= 1 }) {
+                Text("−1", color = if (reps > 0) Amber else Faint, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            }
+            TextButton(onClick = { manualReps += 1 }) {
+                Text("+1 rep", color = Amber, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
         Button(
             onClick = {
                 val count = reps
-                scope.launch { earned = HabitRepo.payPushups(context, count) }
+                if (count > 0) scope.launch { earned = HabitRepo.payPushups(context, count) }
             },
             enabled = reps > 0,
             modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -575,7 +677,7 @@ private fun PhotoTask(habit: Habit) {
         Text(habit.blurb, color = Paper, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Every photo gets two checks: labels on your phone, then an AI check from Groq. The photo is not saved by LockItAll.",
+            text = "The AI check from Groq decides when you are online. Labels on your phone are the offline fallback. The photo is not saved by LockItAll.",
             color = Muted,
             fontSize = 13.sp,
             textAlign = TextAlign.Center,

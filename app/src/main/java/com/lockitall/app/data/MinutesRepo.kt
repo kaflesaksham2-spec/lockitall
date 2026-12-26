@@ -2,6 +2,7 @@ package com.lockitall.app.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,8 +31,14 @@ object MinutesRepo {
 
     private var appContext: Context? = null
     private var loaded = false
+    private val loadedSignal = CompletableDeferred<Unit>()
     private var tokensDirty = false
     private var screenDirty = false
+
+    /** Waits until the values saved on the phone have been read. */
+    suspend fun whenLoaded() {
+        loadedSignal.await()
+    }
 
     /** Whole minutes you could convert from your current scrn points. */
     val minutes: Int get() = _tokens.value / TOKENS_PER_MINUTE
@@ -42,19 +49,23 @@ object MinutesRepo {
         if (appContext == null) appContext = ctx
         if (loaded) return
         scope.launch {
-            val prefs = runCatching { ctx.dataStore.data.first() }.getOrNull()
-            val savedTokens = when {
-                prefs == null -> 0
-                prefs[Keys.TOKENS] != null -> prefs[Keys.TOKENS] ?: 0
-                // Upgrade the old minutes balance: 1 minute = 10 scrn points.
-                prefs[Keys.MINUTES] != null -> (prefs[Keys.MINUTES] ?: 0) * TOKENS_PER_MINUTE
-                else -> 0
-            }
-            val savedScreen = prefs?.get(Keys.SCREEN_MINUTES) ?: 0
-            synchronized(this@MinutesRepo) {
-                if (!tokensDirty) _tokens.value = savedTokens.coerceAtLeast(0)
-                if (!screenDirty) _screenMinutes.value = savedScreen.coerceAtLeast(0)
-                loaded = true
+            try {
+                val prefs = runCatching { ctx.dataStore.data.first() }.getOrNull()
+                val savedTokens = when {
+                    prefs == null -> 0
+                    prefs[Keys.TOKENS] != null -> prefs[Keys.TOKENS] ?: 0
+                    // Upgrade the old minutes balance: 1 minute = 10 scrn points.
+                    prefs[Keys.MINUTES] != null -> (prefs[Keys.MINUTES] ?: 0) * TOKENS_PER_MINUTE
+                    else -> 0
+                }
+                val savedScreen = prefs?.get(Keys.SCREEN_MINUTES) ?: 0
+                synchronized(this@MinutesRepo) {
+                    if (!tokensDirty) _tokens.value = savedTokens.coerceAtLeast(0)
+                    if (!screenDirty) _screenMinutes.value = savedScreen.coerceAtLeast(0)
+                    loaded = true
+                }
+            } finally {
+                loadedSignal.complete(Unit)
             }
         }
     }

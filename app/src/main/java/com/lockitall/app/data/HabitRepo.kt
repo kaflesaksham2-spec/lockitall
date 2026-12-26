@@ -49,7 +49,7 @@ object HabitRepo {
             dailyMax = 20,
             kind = HabitKind.PHOTO,
             photoWords = listOf("grass", "lawn", "plant", "field", "yard", "meadow", "vegetation", "leaf", "ground", "soil"),
-            photoTask = "a photo taken outside that shows grass, a lawn or green plants"
+            photoTask = "show real grass, a lawn or green plants outdoors. A potted houseplant on a desk, a photo of a screen or an indoor scene without grass must FAIL"
         ),
         Habit(
             id = "bed",
@@ -59,7 +59,7 @@ object HabitRepo {
             dailyMax = 20,
             kind = HabitKind.PHOTO,
             photoWords = listOf("bed", "pillow", "blanket", "mattress", "bedroom", "duvet", "sheet", "bedspread", "furniture"),
-            photoTask = "a made bed with a blanket or pillows"
+            photoTask = "show a bed that has been made, with a blanket or duvet spread neatly and pillows in place. An unmade bed, a pile of clothes or a random piece of furniture must FAIL"
         ),
         Habit(
             id = "room",
@@ -69,7 +69,7 @@ object HabitRepo {
             dailyMax = 30,
             kind = HabitKind.PHOTO,
             photoWords = listOf("room", "bedroom", "living room", "floor", "furniture", "house", "home", "interior", "table", "desk", "kitchen"),
-            photoTask = "a tidy room with a clear floor and clean surfaces"
+            photoTask = "show a tidy room or bedroom with an orderly floor and clean surfaces. A messy room, a close-up of one clean object or an outdoor scene must FAIL"
         ),
         Habit(
             id = "steps",

@@ -35,7 +35,7 @@ class TargetTapTest {
     }
 
     @Test
-    fun twelveTapsInNineSecondsAwardsSixMinutes() {
+    fun twelveTapsInNineSecondsAwardsOneMinute() {
         startGame()
         val before = MinutesRepo.minutes
 
@@ -47,8 +47,8 @@ class TargetTapTest {
         rule.mainClock.advanceTimeBy(2_000)
 
         rule.onNodeWithText("YOU WIN!").assertIsDisplayed()
-        rule.onNodeWithText("+60 scrn points added").assertIsDisplayed()
-        assertEquals(before + 6, MinutesRepo.minutes)
+        rule.onNodeWithText("+10 scrn points added").assertIsDisplayed()
+        assertEquals(before + 1, MinutesRepo.minutes)
     }
 
     @Test

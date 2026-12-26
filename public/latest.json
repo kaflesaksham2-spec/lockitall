@@ -1,16 +1,17 @@
 {
-  "version": "1.3",
-  "versionCode": 4,
-  "apkUrl": "https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.3/LockItAll-v1.3.apk",
-  "sha256": "99aecaf1e5546c6ac277ab6db23893fb2d786ead46e30ba8ee7ef0ba7ff68954",
-  "sizeBytes": 80489453,
+  "version": "1.4",
+  "versionCode": 5,
+  "apkUrl": "https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.4/LockItAll-v1.4.apk",
+  "sha256": "1f4965f824360f621227b305441b28d988fb9d6a9b0f66f83a406fe0b6e956f9",
+  "sizeBytes": 80522221,
   "minAndroid": "8.0",
   "publishedAt": "2026-12-26",
   "changelog": [
-    "New chance games: Blackjack, Mines, Dice and Crash.",
-    "Chance games use only scrn points, are for users 13 and older, and start at 50 scrn points.",
-    "Photo checks use the LockItAll proxy, so the Groq key is not in the APK.",
-    "Balance is capped at 1,000,000 scrn points.",
-    "Includes 1.2: Convert tab, straight-body push-up check, goals and update banner."
+    "Every chance game has its own tab: Blackjack, Mines, Dice, Crash, Double or Nothing and High Stakes.",
+    "Wagers start at 1 scrn point and go up to your whole balance. Type any amount.",
+    "Dice show real pips, and Crash shows a plane climbing a curved trail.",
+    "Push-up counting is steadier, with a manual +1 fallback. Photo checks use a stricter AI prompt and the AI verdict decides when online.",
+    "Target Tap and Stop the Bar each pay 10 scrn points (1 minute).",
+    "More data syncs to your account: scrn points, screen time, block list, 13+ setting, goals and daily task progress. The header shows the sync state."
   ]
 }

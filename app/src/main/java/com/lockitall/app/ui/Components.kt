@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 const val PRIVACY_TEXT =
-    "LockItAll keeps your scrn points and block list on this phone and syncs them to your account. Proof photos are checked on your phone and sent to Groq's API. Journal and gratitude words are never saved. It does not read your messages or see what you type."
+    "LockItAll keeps your scrn points, screen time, block list, 13+ setting, goals and daily task progress on this phone and syncs them to your account. Proof photos are checked on your phone and sent to Groq's API. Journal and gratitude words and your step count stay on this phone. It does not read your messages or see what you type."
 
 /** The scrn points balance shown in the top bar: a small counter tab, like on a cabinet. */
 @Composable

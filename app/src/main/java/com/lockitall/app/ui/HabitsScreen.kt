@@ -237,7 +237,7 @@ private fun HabitDialog(habit: Habit, onDismiss: () -> Unit, onRefresh: () -> Un
 // Push-ups: front camera + on-device pose detection counts the reps
 // ---------------------------------------------------------------------------
 
-private const val PUSHUP_MIN_STRAIGHT = 160f
+private const val PUSHUP_MIN_STRAIGHT = 150f
 
 private data class PushupForm(
     val elbow: Float? = null,
@@ -324,14 +324,14 @@ private class PushupAnalyzer(
         // A short dip below 160 while moving still counts as a straight body.
         val recentStraight = now - lastStraightAt <= 600L
 
-        if (elbow < 100f && recentStraight) down = true
-        if (down && elbow > 150f && recentStraight && now - lastRepAt > 400L) {
+        if (elbow < 110f && recentStraight) down = true
+        if (down && elbow > 145f && recentStraight && now - lastRepAt > 300L) {
             reps += 1
             down = false
             lastRepAt = now
         }
         // Only throw away a half-done rep when the body line is wrong for a while.
-        if (down && !straight && now - lastStraightAt > 900L) down = false
+        if (down && !straight && now - lastStraightAt > 1200L) down = false
     }
 
     private fun lm(pose: Pose, type: Int): Offset? {

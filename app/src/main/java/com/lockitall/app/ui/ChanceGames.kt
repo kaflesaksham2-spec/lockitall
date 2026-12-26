@@ -810,26 +810,46 @@ internal fun MinesCard(tokens: Int) {
                         for (col in 0 until 5) {
                             val index = row * 5 + col
                             val safe = index in revealed
+                            val isMine = index in mines
+                            val gameOver = phase == MinesPhase.DONE
                             val shape = RoundedCornerShape(6.dp)
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .aspectRatio(1f)
                                     .clip(shape)
-                                    .background(if (safe) WinGreen.copy(alpha = 0.18f) else PanelRaised)
+                                    .background(
+                                        when {
+                                            gameOver && isMine -> Vermilion.copy(alpha = 0.22f)
+                                            safe -> WinGreen.copy(alpha = 0.18f)
+                                            else -> PanelRaised
+                                        }
+                                    )
                                     .border(
                                         width = 1.dp,
-                                        color = if (safe) WinGreen.copy(alpha = 0.7f) else LineStrong,
+                                        color = when {
+                                            gameOver && isMine -> Vermilion.copy(alpha = 0.8f)
+                                            safe -> WinGreen.copy(alpha = 0.7f)
+                                            else -> LineStrong
+                                        },
                                         shape = shape
                                     )
-                                    .clickable(enabled = !safe) { reveal(index) },
+                                    .clickable(enabled = !safe && !gameOver) { reveal(index) },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = if (safe) "SAFE" else "?",
-                                    color = if (safe) WinGreen else Faint,
+                                    text = when {
+                                        gameOver && isMine -> "MINE"
+                                        safe -> "SAFE"
+                                        else -> "?"
+                                    },
+                                    color = when {
+                                        gameOver && isMine -> Vermilion
+                                        safe -> WinGreen
+                                        else -> Faint
+                                    },
                                     fontFamily = Display,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -965,9 +985,9 @@ private fun DicePair(die1: Int, die2: Int, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        DiceFace(value = die1, rotation = -8f, modifier = Modifier.size(80.dp))
-        Spacer(Modifier.width(22.dp))
-        DiceFace(value = die2, rotation = 7f, modifier = Modifier.size(80.dp))
+        DiceFace(value = die1, rotation = -6f, modifier = Modifier.size(96.dp))
+        Spacer(Modifier.width(24.dp))
+        DiceFace(value = die2, rotation = 6f, modifier = Modifier.size(96.dp))
     }
 }
 
@@ -1183,7 +1203,7 @@ private fun CrashGraph(
         if (p <= 0.001f) angle = -28f
         if (crashed) angle += 34f
 
-        val scale = h * 0.0042f
+        val scale = h * 0.0065f
         val plane = planePath()
         val planeColor = if (crashed) Vermilion else Paper
         val outline = if (crashed) Vermilion else Amber

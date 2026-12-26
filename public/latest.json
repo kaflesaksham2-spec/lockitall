@@ -1,17 +1,17 @@
 {
-  "version": "1.4",
-  "versionCode": 5,
-  "apkUrl": "https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.4/LockItAll-v1.4.apk",
-  "sha256": "1f4965f824360f621227b305441b28d988fb9d6a9b0f66f83a406fe0b6e956f9",
+  "version": "1.5",
+  "versionCode": 6,
+  "apkUrl": "https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.5/LockItAll-v1.5.apk",
+  "sha256": "3fcd46899919911b2bb24534805b8670f169381b8dbcf0f622ae691c7b40e924",
   "sizeBytes": 80522221,
   "minAndroid": "8.0",
   "publishedAt": "2026-12-26",
   "changelog": [
-    "Every chance game has its own tab: Blackjack, Mines, Dice, Crash, Double or Nothing and High Stakes.",
-    "Wagers start at 1 scrn point and go up to your whole balance. Type any amount.",
-    "Dice show real pips, and Crash shows a plane climbing a curved trail.",
-    "Push-up counting is steadier, with a manual +1 fallback. Photo checks use a stricter AI prompt and the AI verdict decides when online.",
-    "Target Tap and Stop the Bar each pay 10 scrn points (1 minute).",
-    "More data syncs to your account: scrn points, screen time, block list, 13+ setting, goals and daily task progress. The header shows the sync state."
+    "Push-up counting is more forgiving: lower body-line threshold, easier rep detection, manual +1 still available.",
+    "Crash plane is larger and easier to see.",
+    "Mines reveal all mines after the round ends.",
+    "Dice are larger with clearer pips.",
+    "Photo checks use an even stricter AI prompt.",
+    "Wagers still start at 1 scrn point and go up to your whole balance; minigames still pay 10 scrn points (1 minute)."
   ]
 }

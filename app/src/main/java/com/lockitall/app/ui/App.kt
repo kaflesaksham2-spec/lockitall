@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,17 +55,22 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.lockitall.app.R
+import com.lockitall.app.data.AnalyticsRepo
 import com.lockitall.app.data.AuthRepo
+import com.lockitall.app.data.HabitRepo
 import com.lockitall.app.data.Keys
 import com.lockitall.app.data.MinutesRepo
 import com.lockitall.app.data.SyncManager
 import com.lockitall.app.data.SyncStatus
 import com.lockitall.app.data.UpdateChecker
+import com.lockitall.app.data.UserData
 import com.lockitall.app.data.dataStore
+import com.lockitall.app.service.ReminderScheduler
 import com.lockitall.app.service.ShieldService
 import com.lockitall.app.util.SystemUtils
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 @Composable
 fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
@@ -74,10 +80,17 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
     val screenMinutes by MinutesRepo.screenMinutes.collectAsState()
     val scope = rememberCoroutineScope()
     val user by AuthRepo.userFlow.collectAsState(initial = AuthRepo.currentUser())
+    val customHabits by HabitRepo.customHabits.collectAsState()
+    val syncStatus by SyncManager.status.collectAsState()
 
     val setupDone = prefs[Keys.SETUP_DONE] ?: false
     val blocked = prefs[Keys.BLOCKED] ?: emptySet()
     val age13 = prefs[Keys.AGE_13] ?: false
+    val consentAt = prefs[Keys.CONSENT_AT] ?: 0L
+    val currentMonth = remember { UserData.monthKey() }
+    val monthHabits = remember(prefs[Keys.MONTH_HABITS]) { UserData.parseMonthHabits(prefs[Keys.MONTH_HABITS]) }
+    val picked = monthHabits[currentMonth].orEmpty()
+    var pickerOpen by rememberSaveable { mutableStateOf(false) }
 
     // Re-check the Android permissions every time the user comes back to the app.
     var permTick by remember { mutableIntStateOf(0) }
@@ -100,6 +113,7 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
 
     // The shield runs only for a signed-in user who has a block list and both permissions.
     val signedIn = user != null
+    val consentGiven = consentAt > 0L
     LaunchedEffect(blocked, hasUsage, hasOverlay, signedIn) {
         if (signedIn && blocked.isNotEmpty() && hasUsage && hasOverlay) {
             ShieldService.start(context)
@@ -108,11 +122,57 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
         }
     }
 
+    // On sign-in (with consent): analytics on, app-open event, custom habits, daily reminder.
+    LaunchedEffect(signedIn, consentGiven) {
+        if (signedIn && consentGiven) {
+            AnalyticsRepo.setEnabled(context, true)
+            UserData.recordEvent(context, "app_open")
+            HabitRepo.refreshCustom(context)
+            val time = UserData.reminderTime(context)
+            if (time.isNotEmpty()) ReminderScheduler.schedule(context, time)
+        }
+    }
+
+    val dob = prefs[Keys.DOB] ?: ""
+    val name = prefs[Keys.NAME] ?: ""
+    val bdayAck = prefs[Keys.BDAY_ACK_YEAR] ?: ""
+    val showBirthday = signedIn && consentGiven && UserData.isBirthdayToday(dob) && bdayAck != LocalDate.now().year.toString()
+    LaunchedEffect(showBirthday) {
+        if (showBirthday) UserData.recordEvent(context, "birthday_wish_shown")
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
-        if (user == null) {
-            SignInScreen(lastMethod = prefs[Keys.LAST_METHOD])
-        } else if (!setupDone) {
-            SetupScreen(
+        when {
+            user == null -> SignInScreen(lastMethod = prefs[Keys.LAST_METHOD])
+            !consentGiven -> ConsentScreen(
+                email = user?.email.orEmpty(),
+                onAgree = { scope.launch { UserData.giveConsent(context) } },
+                onSignOut = { scope.launch { AuthRepo.signOut(context) } }
+            )
+            picked.isEmpty() || pickerOpen -> {
+                val waiting = picked.isEmpty() && syncStatus == SyncStatus.SYNCING
+                if (waiting) {
+                    LoadingAccount()
+                } else {
+                    val allHabits = HabitRepo.habits + customHabits
+                    val validPicked = picked.filter { id -> allHabits.any { it.id == id } }
+                    HabitPickerScreen(
+                        habits = allHabits,
+                        month = currentMonth,
+                        initialSelected = validPicked.toSet(),
+                        isChange = pickerOpen && picked.isNotEmpty(),
+                        onDone = { ids ->
+                            scope.launch { UserData.setMonthHabits(context, currentMonth, ids) }
+                            pickerOpen = false
+                        },
+                        onCancel = if (pickerOpen && picked.isNotEmpty()) {
+                            { pickerOpen = false }
+                        } else null,
+                        onSignOut = { scope.launch { AuthRepo.signOut(context) } }
+                    )
+                }
+            }
+            !setupDone -> SetupScreen(
                 hasUsage = hasUsage,
                 hasOverlay = hasOverlay,
                 hasNotif = hasNotif,
@@ -134,10 +194,10 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
                     runCatching { AuthRepo.deleteAccount(context) }
                         .exceptionOrNull()
                         ?.let { it.message ?: "Could not delete the account. Try again." }
-                }
+                },
+                onChangeMonth = { pickerOpen = true }
             )
-        } else {
-            MainScaffold(
+            else -> MainScaffold(
                 tokens = tokens,
                 screenMinutes = screenMinutes,
                 blocked = blocked,
@@ -146,6 +206,10 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
                 onTabConsumed = onTabConsumed,
                 hasUsage = hasUsage,
                 hasOverlay = hasOverlay,
+                isAdmin = UserData.isAdmin(user),
+                birthdayName = if (showBirthday) name.ifBlank { "Friend" } else null,
+                onBirthdayAck = { scope.launch { UserData.ackBirthday(context) } },
+                onChangeMonth = { pickerOpen = true },
                 onOpenSetup = {
                     scope.launch { context.dataStore.edit { it[Keys.SETUP_DONE] = false } }
                 },
@@ -169,6 +233,13 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
 }
 
 @Composable
+private fun LoadingAccount() {
+    Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+        Text("Loading your account…", color = Muted, fontSize = 14.sp)
+    }
+}
+
+@Composable
 private fun MainScaffold(
     tokens: Int,
     screenMinutes: Int,
@@ -178,16 +249,22 @@ private fun MainScaffold(
     onTabConsumed: () -> Unit,
     hasUsage: Boolean,
     hasOverlay: Boolean,
+    isAdmin: Boolean,
+    birthdayName: String?,
+    onBirthdayAck: () -> Unit,
+    onChangeMonth: () -> Unit,
     onOpenSetup: () -> Unit,
     onOpenUsage: () -> Unit,
     onOpenOverlay: () -> Unit,
     onToggleBlock: (String, Boolean) -> Unit,
     onAgeChange: (Boolean) -> Unit
 ) {
-    var mainTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Block, 1 = Habits, 2 = Arcade, 3 = Convert
+    var mainTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Block, 1 = Habits, 2 = Arcade, 3 = Convert, 4 = Admin
     var arcadeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Minigames, 1 = Skill, 2 = Chance
     var update by remember { mutableStateOf<UpdateChecker.Update?>(null) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val tabNames = listOf("block", "habits", "arcade", "convert", "admin")
 
     LaunchedEffect(Unit) { update = UpdateChecker.check() }
 
@@ -222,6 +299,9 @@ private fun MainScaffold(
         update?.let { info ->
             UpdateBanner(info = info, onClick = { openUrl(context, info.downloadUrl) })
         }
+        birthdayName?.let { who ->
+            BirthdayBanner(name = who, onAck = onBirthdayAck)
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (mainTab) {
                 0 -> BlockListScreen(
@@ -230,7 +310,7 @@ private fun MainScaffold(
                     onFixPermissions = { if (!hasUsage) onOpenUsage() else onOpenOverlay() },
                     onToggle = onToggleBlock
                 )
-                1 -> HabitsScreen()
+                1 -> HabitsScreen(onChangeMonth = onChangeMonth)
                 2 -> ArcadeScreen(
                     tokens = tokens,
                     selectedTab = arcadeTab,
@@ -238,14 +318,49 @@ private fun MainScaffold(
                     age13 = age13,
                     onAgeChange = onAgeChange
                 )
-                else -> ConvertScreen(tokens = tokens, screenMinutes = screenMinutes)
+                3 -> ConvertScreen(tokens = tokens, screenMinutes = screenMinutes)
+                else -> AdminScreen()
             }
         }
         BottomBar(
             selected = mainTab,
-            onSelect = { mainTab = it },
+            isAdmin = isAdmin,
+            onSelect = { tab ->
+                mainTab = tab
+                scope.launch { UserData.recordEvent(context, "tab_open", tabNames.getOrElse(tab) { "tab" }) }
+            },
             modifier = Modifier.navigationBarsPadding()
         )
+    }
+}
+
+@Composable
+private fun BirthdayBanner(name: String, onAck: () -> Unit) {
+    Surface(
+        color = PanelRaised,
+        border = BorderStroke(1.dp, Amber.copy(alpha = 0.5f)),
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "HAPPY BIRTHDAY, ${name.uppercase()}!",
+                    color = Amber,
+                    fontFamily = Display,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+                Text("Have a great day. Keep your streak going.", color = Muted, fontSize = 12.sp)
+            }
+            TextButton(onClick = onAck) {
+                Text("Thanks", color = Amber, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
 }
 
@@ -332,7 +447,7 @@ private fun TopBar(tokens: Int, screenMinutes: Int, onOpenSetup: () -> Unit, mod
 }
 
 @Composable
-private fun BottomBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun BottomBar(selected: Int, isAdmin: Boolean, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth().background(Ink)) {
         HorizontalDivider(color = LineColor)
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -340,6 +455,9 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier
             BottomItem(R.drawable.ic_nav_habits, "Habits", selected == 1, { onSelect(1) }, Modifier.weight(1f))
             BottomItem(R.drawable.ic_nav_arcade, "Arcade", selected == 2, { onSelect(2) }, Modifier.weight(1f))
             BottomItem(R.drawable.ic_nav_convert, "Convert", selected == 3, { onSelect(3) }, Modifier.weight(1f))
+            if (isAdmin) {
+                BottomItem(R.drawable.ic_nav_admin, "Admin", selected == 4, { onSelect(4) }, Modifier.weight(1f))
+            }
         }
     }
 }

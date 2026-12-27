@@ -19,13 +19,13 @@ import java.util.Locale
 /**
  * Photo proof check for the habit tasks.
  *
- * Two checks run on every photo:
- *  1. On the phone: ML Kit image labels (works offline).
- *  2. AI: the photo is sent to the LockItAll proxy, which verifies the signed-in
- *     user and asks Groq for a strict pass or fail verdict.
- *
- * When the AI check runs, its verdict decides. The phone labels are a fallback
- * for offline use only, so a loose label match cannot pass an unrelated photo.
+ * The AI check runs first:
+ *  1. AI: the photo is sent to the LockItAll proxy, which verifies the signed-in
+ *     user and asks Groq for a strict pass or fail verdict. When it answers,
+ *     its verdict decides.
+ *  2. On the phone (offline fallback only): ML Kit image labels. This runs only
+ *     when the AI check cannot answer (offline, no sign-in or an error), so a
+ *     loose label match cannot pass an unrelated photo.
  */
 object PhotoCheck {
 
@@ -43,35 +43,41 @@ object PhotoCheck {
         val aiNote: String,
         val aiSkipped: Boolean
     ) {
-        /** The AI verdict is the real check; phone labels only decide when AI did not run. */
+        /** The AI check runs first and decides; phone labels only decide when the AI could not answer. */
         val passed: Boolean
             get() = if (!aiSkipped && aiPass != null) aiPass == true else onDevicePass == true
     }
 
     suspend fun check(bitmap: Bitmap, habit: Habit): Verdict {
         val scaled = scale(bitmap)
+
+        // AI runs first. When it answers, its verdict decides. The phone check is not run.
+        val proxyUrl = BuildConfig.PHOTO_CHECK_URL
+        if (proxyUrl.isNotBlank()) {
+            val token = runCatching {
+                AuthRepo.auth().currentUser?.getIdToken(false)?.await()?.token
+            }.getOrNull()
+            if (!token.isNullOrBlank()) {
+                val ai = MODELS.firstNotNullOfOrNull { model ->
+                    runCatching { askAi(scaled, habit, proxyUrl, token, model) }.getOrNull()
+                }
+                if (ai != null) {
+                    return Verdict(
+                        onDevicePass = null,
+                        aiPass = ai.first,
+                        labels = emptyList(),
+                        aiNote = ai.second,
+                        aiSkipped = false
+                    )
+                }
+            }
+        }
+
+        // The AI check could not answer. The on-phone check is the offline fallback.
         val labels = onDeviceLabels(scaled)
         val lower = labels.map { it.lowercase(Locale.US) }
         val devicePass = lower.any { label -> habit.photoWords.any { word -> label == word || label.contains(word) } }
-
-        val proxyUrl = BuildConfig.PHOTO_CHECK_URL
-        if (proxyUrl.isBlank()) {
-            return Verdict(devicePass, null, labels, "", aiSkipped = true)
-        }
-        val token = runCatching {
-            AuthRepo.auth().currentUser?.getIdToken(false)?.await()?.token
-        }.getOrNull()
-        if (token.isNullOrBlank()) {
-            return Verdict(devicePass, null, labels, "", aiSkipped = true)
-        }
-        val ai = MODELS.firstNotNullOfOrNull { model ->
-            runCatching { askAi(scaled, habit, proxyUrl, token, model) }.getOrNull()
-        }
-        return if (ai == null) {
-            Verdict(devicePass, null, labels, "", aiSkipped = true)
-        } else {
-            Verdict(devicePass, ai.first, labels, ai.second, aiSkipped = false)
-        }
+        return Verdict(devicePass, null, labels, "", aiSkipped = true)
     }
 
     private fun scale(source: Bitmap): Bitmap {

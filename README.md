@@ -4,8 +4,9 @@ Free Android screen-time blocker. Lock chosen apps, then earn scrn points with r
 
 - App: **LockItAll** (`com.lockitall.app`), Kotlin, Material 3, dark "arcade cabinet" look (amber accent, Barlow Condensed headings, flat panels).
 - Android 8.0+ (minSdk 26), targetSdk 36.
-- An account is required and lives inside the app: Google or any personal email + password (Firebase Authentication). scrn points, screen time, block list, 13+ setting, goals and daily task progress sync to the user's own Firestore record. The app header shows the sync state. No ads and no payments at this time.
-- Balance is held in scrn points (`MinutesRepo.tokens`) and screen time minutes (`MinutesRepo.screenMinutes`). Convert scrn points to screen time: 10 scrn points = 1 minute. Push-ups check a straight body line and count proper reps. Photo tasks run two checks: on-device ML Kit labels and a Groq API check (`data/PhotoCheck.kt`).
+- An account is required and lives inside the app: Google or any personal email + password (Firebase Authentication). After sign-in the user agrees to what is saved, then picks the habits for the month. scrn points, screen time, block list, goals, monthly habits, habit history, saved journal and gratitude words, usage events and Wrapped sync to the user's own Firestore record, readable also by the one admin account (kaflesaksham2@gmail.com). The app header shows the sync state. No ads and no payments at this time.
+- Balance is held in scrn points (`MinutesRepo.tokens`) and screen time minutes (`MinutesRepo.screenMinutes`). Convert scrn points to screen time: 10 scrn points = 1 minute. Push-ups use the front camera and on-device pose detection: the app draws tracked body lines on the preview and counts reps by itself. The tracking is built for facing the camera (arms and shoulders); hips and legs are optional and only feed a body-line hint. Photo tasks run the AI check (Groq) first and use on-device ML Kit labels only as the offline fallback (`data/PhotoCheck.kt`).
+- Local-first data: `UserData.kt` saves everything on the phone in DataStore first and then flushes to Firestore (`users/{uid}` plus the `events`, `writes`, `habitLog` and `wrapped` subcollections). A short queue holds changes while offline. Setup can export the saved data as a JSON file and delete it.
 - Website: https://lockitall.web.app (Firebase Hosting, Spark plan). The site has no accounts.
 - GitHub: https://github.com/kaflesaksham2-spec/lockitall
 
@@ -16,12 +17,12 @@ Free Android screen-time blocker. Lock chosen apps, then earn scrn points with r
 | `app/` | Android app source (Kotlin + Compose + shield overlay XML) |
 | `public/` | Website files that Firebase Hosting uploads (`index.html`, `styles.css`, `app.js`, `privacy.html`, `terms.html`, `fonts/`) |
 | `firebase.json`, `.firebaserc` | Firebase config: Hosting (clean URLs, cache headers), Firestore rules, Auth providers (project `lockitall`) |
-| `firestore.rules`, `firestore.indexes.json` | Firestore rules for `users/{uid}` (each user's own scrn points and block list) |
+| `firestore.rules`, `firestore.indexes.json` | Firestore rules: each user owns their record and subcollections; the verified `kaflesaksham2@gmail.com` admin can read and write all; shared custom habits and habit requests |
 | `app/google-services.json` | Firebase config for the Android app (package `com.lockitall.app`). Not in git. Get it again with `firebase apps:sdkconfig android 1:537534140568:android:0eec675674ab4bf9f040ed -o app/google-services.json` |
 | `lockitall-release.jks` | Release signing keystore - **keep private, back it up** (not in git) |
 | `keystore.properties` | Passwords for the keystore - **keep private** (not in git) |
-| `LockItAll-v1.5.apk` | Signed release APK (upload this to GitHub Releases; not in git) |
-| `LockItAll-v1.5-debug.apk` | Debug APK for USB install (not in git) |
+| `LockItAll-v1.6.apk` | Signed release APK (upload this to GitHub Releases; not in git) |
+| `LockItAll-v1.6-debug.apk` | Debug APK for USB install (not in git) |
 
 Never commit `keystore.properties`, `*.jks`, `local.properties`, `.firebase/`, `app/google-services.json` or APK files. They are listed in `.gitignore`.
 
@@ -47,7 +48,7 @@ The SDK was installed to `C:\Users\nepod\AppData\Local\Android\Sdk`, so adb is h
 cd C:\Users\nepod\Desktop\PROJECTS\lockitall
 set PATH=C:\Users\nepod\AppData\Local\Android\Sdk\platform-tools;%PATH%
 adb devices
-adb install -r LockItAll-v1.5-debug.apk
+adb install -r LockItAll-v1.6-debug.apk
 ```
 
 `adb devices` must list your phone with the word `device`. If it says `unauthorized`, check the phone screen and tap **Allow**.
@@ -59,7 +60,7 @@ cd C:\Users\nepod\Desktop\PROJECTS\lockitall
 gradlew.bat assembleDebug
 ```
 
-Or open the folder in Android Studio and press the green Run button. The debug APK appears at `app\build\outputs\apk\debug\app-debug.apk` (copy it over `LockItAll-v1.5-debug.apk` if you want).
+Or open the folder in Android Studio and press the green Run button. The debug APK appears at `app\build\outputs\apk\debug\app-debug.apk` (copy it over `LockItAll-v1.6-debug.apk` if you want).
 
 Optional: with a phone connected by USB (or an emulator running), `gradlew.bat connectedDebugAndroidTest` runs a small test that checks Target Tap (win = +1 minute, timeout = no change).
 
@@ -71,22 +72,29 @@ Optional: with a phone connected by USB (or an emulator running), `gradlew.bat c
    - Email uses one form for both sign-in and sign-up, with any personal email address. Enter the email and a password of 8 or more characters. A new email creates the account. An existing email signs in. "Forgot password?" sends a reset link to that email.
    - The button used last time shows a small **Last used** badge.
    - Privacy Policy and Terms links are at the bottom of the screen.
-3. **Setup screen**
+3. **Before you start (consent)**
+   - The app lists what it saves (account, progress, saved words, activity, Wrapped, reminder) and who can see it (you and the admin). The Privacy Policy and Terms links are there too.
+   - Tap **I agree · Continue**. Analytics turns on only after this. **Sign out** is at the bottom.
+4. **Pick your habits** (first launch, and again when a new month starts or via Setup -> **Change this month**)
+   - Tap the habits you want for the month (several at once), then **Save**. Picked habits are pinned at the top of the Habits tab; all other habits stay usable below.
+   - **Ask for a habit** opens the request form if your habit is missing. The admin approves or declines it in the Admin tab.
+5. **Setup screen**
    - Tap **Open Usage Access settings** -> tap **LockItAll** in the list -> turn on **Permit usage access** -> press Back. Step 1 now shows "Done".
    - Tap **Open Display settings** -> turn on **Allow display over other apps** for LockItAll -> press Back. Step 2 shows "Done".
    - (Optional) Tap **Allow notifications** -> **Allow**.
    - Tap **Continue to block list**.
-   - At the bottom of the Setup screen you can see your email, **Sign out**, and **Delete account** (removes the synced record and the sign-in account).
+   - On Setup you can also change your picked habits, add your **name** and **date of birth** (for a birthday wish), choose a **daily reminder** (off, 9:00, 12:00, 18:00, 20:00, runs on the phone), **Export my data** (JSON), **Open Wrapped**, and, for the admin only, verify the admin email. Your email, **Sign out**, and **Delete account** (removes the synced record, subcollections, requests and the sign-in account) are at the bottom.
 3. **Block list**
    - You see your installed apps with icons and names. System background apps are hidden.
    - Turn on the switch next to one app you want to block (for example a browser or a game). It saves automatically.
    - Settings, the phone dialer, emergency screens and launchers are not in the list and are never blocked.
 4. **Habits tab** (bottom bar -> Habits). Most tasks pay once a day; push-ups and steps pay as you go. Pick your own goal for push-ups and steps. The top bar shows scrn points and screen time minutes.
-   - **Push-ups**: allow the camera. Set the phone so your whole body is in view. The front camera checks a straight body line (shoulder-hip-leg angle 160° or more, knees if feet are cut off) and counts proper reps with smoothing and hysteresis so one bad frame does not reset the rep. If the camera misses one, use **+1 rep** (or **−1**) by hand. `r` reps = `10 x r` scrn points. Finish to claim.
-   - **Touch grass**, **Make your bed**, **Clean your room**: allow the camera, take a photo. The app shows the phone check (ML Kit labels) and the AI check (Groq). The AI check uses a strict prompt and its verdict decides when you are online; the phone labels are the offline fallback only. Pass -> scrn points is paid. The photo is deleted after the check.
+   - **Push-ups**: allow the camera. Face the camera and keep your head, shoulders, arms and hands in view. The front camera runs on-device pose detection (ML Kit) and draws tracked body lines as a skeleton over the preview (green = arms tracked, amber = down or arms not seen, red = body line off). Hips and legs can be out of view: reps are counted from the elbow angle (shoulder-elbow-wrist), with the shoulder-to-hand distance as a fallback when the elbow is hidden. One rep = elbow bends (110° or less) then straightens (136° or more), with smoothing and cooldowns so one bad frame does not reset the rep. The optional body line (shoulder-hip-knee/ankle) only shows when hips and legs are visible and never blocks a rep. If the camera misses one, use **+1 rep** (or **−1**) by hand. `r` reps = `10 x r` scrn points. Finish to claim.
+   - **Touch grass**, **Make your bed**, **Clean your room**: allow the camera, take a photo. The app shows the AI check (Groq) first and the phone check (ML Kit labels). The AI check uses a strict prompt and its verdict decides when it answers; the phone labels are the offline fallback only. Pass -> scrn points is paid. The photo is deleted after the check.
    - **Daily steps**: allow the activity permission. Pick a step goal. Every 1,000 steps pays 10 scrn points up to your goal. Tap **Claim**. Needs a step sensor.
    - **Reading** (5 min), **Deep breathing** (2 min): start the timer and wait. Leaving the task cancels it.
-   - **Journaling** (120 characters), **Gratitude** (3 lines): type, then claim. The words are never saved.
+   - **Journaling** (120 characters), **Gratitude** (3 lines): type, then claim. The words are saved to the account (shown again in Setup -> Export my data and for the admin).
+   - A streak and month card sits at the top of Habits, a December **Wrapped** banner opens the year-end summary, and **Ask for a habit** sends a custom habit request. Custom habits approved by the admin appear under **ALL HABITS** and can be done like built-in ones (photo, timer or simple tap-done, with the points the admin chose).
 5. **Arcade tab** (bottom bar -> Arcade)
    - **Minigames**: Target Tap. Tap 12 smaller targets in 9 seconds. Win -> +10 scrn points (1 minute).
    - **Skill**: Stop the Bar. Win 3 of 4 tries; the zone shrinks and the bar speeds up. Win -> +10 scrn points (1 minute).
@@ -131,16 +139,16 @@ Optional: with a phone connected by USB (or an emulator running), `gradlew.bat c
 ```bat
 cd C:\Users\nepod\Desktop\PROJECTS\lockitall
 gradlew.bat assembleRelease
-copy app\build\outputs\apk\release\app-release.apk LockItAll-v1.5.apk
+copy app\build\outputs\apk\release\app-release.apk LockItAll-v1.6.apk
 ```
 
-The signed file is `LockItAll-v1.5.apk` in the project folder (versionCode 6, versionName "1.5"). Photo checks call the Cloudflare Worker proxy in `workers/groq-proxy` (URL from `PHOTO_CHECK_URL` in `local.properties`). The app sends the signed-in user's Firebase ID token. The Worker verifies the token, rate-limits each user, and forwards the request to Groq with `GROQ_API_KEY` stored as a Worker secret. Without a URL or sign-in, the AI check is skipped and only the on-phone check runs. `local.properties` is not committed.
+The signed file is `LockItAll-v1.6.apk` in the project folder (versionCode 7, versionName "1.6"). Photo checks call the Cloudflare Worker proxy in `workers/groq-proxy` (URL from `PHOTO_CHECK_URL` in `local.properties`). The app sends the signed-in user's Firebase ID token. The Worker verifies the token, rate-limits each user, and forwards the request to Groq with `GROQ_API_KEY` stored as a Worker secret. Without a URL or sign-in, the AI check is skipped and only the on-phone check runs. `local.properties` is not committed.
 
 ### Put the APK on GitHub Releases
 
-Firebase Hosting refuses `.apk` files, so the APK lives on GitHub. The repo already exists: https://github.com/kaflesaksham2-spec/lockitall. The website's download buttons point to the release asset `LockItAll-v1.5.apk` on tag `v1.5` (set in `public/app.js`).
+Firebase Hosting refuses `.apk` files, so the APK lives on GitHub. The repo already exists: https://github.com/kaflesaksham2-spec/lockitall. The website's download buttons point to the release asset `LockItAll-v1.6.apk` on tag `v1.6` (set in `public/app.js`).
 
-**The v1.5 release is published.** https://github.com/kaflesaksham2-spec/lockitall/releases/tag/v1.5 has the asset `LockItAll-v1.5.apk` (80,522,221 bytes, SHA-256 `3fcd46899919911b2bb24534805b8670f169381b8dbcf0f622ae691c7b40e924`). The site's download buttons point to it directly, and the check in `public/app.js` finds the release, so the buttons keep the direct link.
+**The v1.6 release is published.** https://github.com/kaflesaksham2-spec/lockitall/releases/tag/v1.6 has the asset `LockItAll-v1.6.apk` (81,164,829 bytes, SHA-256 `62f9ab526205cefd77d23d06502bae41a8a526d41400341206492fdd087e0ea2`). The site's download buttons point to it directly, and the check in `public/app.js` finds the release, so the buttons keep the direct link.
 
 To ship a new build, raise `versionCode` and `versionName` in `app/build.gradle.kts`, raise `tag` and `apkName` in `public/app.js` and the `data-apk` links in `public/index.html`, update `public/latest.json`, build the APK, publish a release with that tag, and upload the APK to it. Then redeploy hosting with `firebase deploy --only hosting` and deploy rules with `firebase deploy --only firestore:rules` if rules changed.
 
@@ -186,9 +194,21 @@ Deploy the three areas in separate commands if one command times out. Live URL: 
 - Sign-in is inside the app only. Providers: Email/Password (any personal email address) and Google, enabled through `firebase.json` -> `"auth"`. The website has no accounts.
 - Android app in Firebase: **LockItAll**, package `com.lockitall.app`, app id `1:537534140568:android:0eec675674ab4bf9f040ed`. The release and debug SHA-1 and SHA-256 keys are registered on that app, so Google sign-in works with both APKs.
 - `app/google-services.json` is the config for that app and is not committed. Keep the copy in the project folder.
-- Each user's synced data is stored in Firestore at `users/{uid}` in the `(default)` database (`asia-south1`): `tokens`, `screenMinutes`, `blockedApps`, `age13`, `pushupGoal`, `stepsGoal`, `habitDays` (habit id -> last paid date) and `updatedAt`.
-- `firestore.rules`: only the signed-in owner can read, create, update or delete their own record. Writes may hold only the fields above, with type and size checks (`tokens` 0 to 1000000, `blockedApps` list of up to 300, `habitDays` map of up to 20 entries, `updatedAt` server time). The newer fields are optional so older app versions can still write their core record. Everything else is denied. Old records with `minutes` are read once and moved to `tokens` (1 minute = 10 scrn points).
-- On sign-in the app reads the user's record and applies it to the phone (offline: it retries quietly every 8 seconds). After that every change to synced data is pushed within about half a second. The header shows `SYNCED TO ACCOUNT`, `SYNCING…`, or `OFFLINE · WILL SYNC`; Setup shows the same state. The journal words and raw step count stay on the phone only.
+- Firestore data in the `(default)` database (`asia-south1`):
+  - `users/{uid}`: `tokens`, `screenMinutes`, `blockedApps`, `age13`, `pushupGoal`, `stepsGoal`, `habitDays` (habit id -> last paid date), `email`, `name`, `dob` (YYYY-MM-DD), `consentAt` (epoch ms), `monthHabits` (month -> list of habit ids), `reminderTime` ("" or HH:mm), `updatedAt` (server time).
+  - `users/{uid}/events/{id}`: `type`, `detail`, `date`, `at` (epoch ms). Short activity log (`app_open`, `tab_open`, `habit_done`, `photo_check`, `journal_saved`, `gratitude_saved`, `habits_picked`, `reminder_set`, `habit_requested`, `wrapped_viewed`, `birthday_wish_shown`, ...).
+  - `users/{uid}/writes/{id}`: `kind` (`journal` or `gratitude`), `text` (full saved words, up to 5000), `date`, `at`.
+  - `users/{uid}/habitLog/{id}`: `habitId`, `date`, `points`, `at`.
+  - `users/{uid}/wrapped/{year}`: `year`, `habitPoints`, `habitCount`, `topHabit`, `topHabitCount`, `activeDays`, `bestStreak`, `journalCount`, `gratitudeCount`, `words`, `updatedAt` (int).
+  - `habitRequests/{id}`: `uid`, `email`, `title`, `description`, `status` (`pending`/`approved`/`declined`), `createdAt`, `decidedAt`, `habitId`, `adminNote`. The requester can create (pending only) and read or delete their own; only the admin can update them.
+  - `habits/{id}`: shared custom habits written by the admin (`title`, `blurb`, `dailyMax`, `kind` = `PHOTO`/`TIMER`/`TAP`, `photoTask`, `photoWords`, `seconds`, `active`, `custom`, `createdAt`). Any signed-in user can read them; only the admin can write.
+  - `adminLogs/{id}`: admin-only log of admin actions.
+- `firestore.rules`: a signed-in user can read and write only their own record and subcollections, with field, type and size checks (for example `tokens` 0 to 1000000, `blockedApps` up to 300, `habitDays` up to 60 keys, `writes.text` up to 5000, ids `[A-Za-z0-9_-]{1,60}`) and `updatedAt` must be server time. The one admin is `request.auth.token.email == 'kaflesaksham2@gmail.com'` with `email_verified == true`; the admin can read and write all records and subcollections. Everything else is denied. The new user fields are optional so older app versions can still write their core record. Old records with `minutes` are read once and moved to `tokens` (1 minute = 10 scrn points).
+- Admin: only `kaflesaksham2@gmail.com` with a verified email sees the Admin tab (5th tab). It lists habit requests (approve with check type and points, or decline), custom habits (add, pause or delete) and users (search, open a record: tokens, block list, habit days, picks, events, saved words, habit log). Sign-in for the admin must use Google or a verified email; enabling "One account per email" in Firebase Auth is recommended. On a user record the admin can set scrn points, reset screen time, clear events, journal and gratitude words or the habit log, and delete the user's cloud data. Each admin action is logged to `adminLogs`.
+- On sign-in the app reads the user's record and applies it to the phone (offline: it retries quietly every 8 seconds). After that every change is saved on the phone first (`UserData.kt`) and pushed within about a second: profile fields on `users/{uid}`, then queued events, writes, habit log entries and the Wrapped summary. The header shows `SYNCED TO ACCOUNT`, `SYNCING…`, or `OFFLINE · WILL SYNC`; Setup shows the same state. The raw step count stays on the phone only.
+- Consent and Analytics: the app sets `AnalyticsRepo.setEnabled(false)` at start. After the user taps **I agree**, `consentAt` is saved and Analytics is enabled. Enable Google Analytics in the Firebase console (and get a fresh `app/google-services.json` that includes the `analytics` block) so events are recorded. Events are best-effort and never block the app.
+- Reminders: `WorkManager`-free local alarm (`AlarmManager` + `ReminderReceiver`, rescheduled by `BootReceiver`). `ReminderScheduler` sets a daily repeating alarm at the chosen time; nothing is sent from a server.
+- Deleting an account removes `users/{uid}` and its `events`, `writes`, `habitLog`, `wrapped` subcollections plus the user's `habitRequests`, then the Auth account and local data.
 - Photo check: Cloudflare Worker `lockitall-photo` (`https://lockitall-photo.lockitall.workers.dev`) verifies the Firebase ID token, rate-limits each user to 20 checks a minute, and then calls `Groq API` (`api.groq.com/openai/v1`, model `meta-llama/llama-4-scout-17b-16e-instruct` with `meta-llama/llama-4-maverick-17b-128e-instruct` as fallback) with `GROQ_API_KEY` as a Worker secret. The key is not in the app. To rotate it: `npx wrangler secret put GROQ_API_KEY --config workers/groq-proxy/wrangler.toml`. The privacy page and Terms say that proof photos go through the proxy to Groq's API.
 - The sign-in screen maps Firebase error codes to plain messages. One email form handles sign-in and sign-up. "Forgot password?" sends a reset email.
 - Sign out clears the account data from the phone (scrn points, screen time, block list, 13+ setting, goals, daily task progress) and stops the shield. Delete account removes the synced record and the sign-in account.

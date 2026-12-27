@@ -1,17 +1,16 @@
 {
-  "version": "1.5",
-  "versionCode": 6,
-  "apkUrl": "https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.5/LockItAll-v1.5.apk",
-  "sha256": "47bbe2007857195169283796dabd140c52ecad151711755c621dfc5a921fadd6",
-  "sizeBytes": 80522221,
+  "version": "1.6",
+  "versionCode": 7,
+  "apkUrl": "https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.6/LockItAll-v1.6.apk",
+  "sha256": "62f9ab526205cefd77d23d06502bae41a8a526d41400341206492fdd087e0ea2",
+  "sizeBytes": 81164829,
   "minAndroid": "8.0",
-  "publishedAt": "2026-12-26",
+  "publishedAt": "2026-12-27",
   "changelog": [
-    "Push-up counting is more forgiving: lower body-line threshold, easier rep detection, manual +1 still available.",
-    "Crash plane is larger and easier to see.",
-    "Mines reveal all mines after the round ends.",
-    "Dice are larger with clearer pips.",
-    "Photo checks use an even stricter AI prompt.",
-    "Wagers still start at 1 scrn point and go up to your whole balance; minigames still pay 10 scrn points (1 minute)."
+    "Push-ups count by themselves: the front camera detects each rep, so no tapping is needed.",
+    "A live body skeleton is drawn on the camera view, so you can see what the app tracks.",
+    "Push-up tracking is built for facing the camera: shoulders and arms count the reps, and hips or legs can be out of view.",
+    "If the camera misses a rep, the small +1 rep button is still there.",
+    "New in the app: first-run habit picker, custom habit requests, the admin screen, local reminders, birthday wishes, year-end Wrapped and full account sync."
   ]
 }

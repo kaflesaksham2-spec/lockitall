@@ -123,6 +123,17 @@ object AuthRepo {
         }
     }
 
+    /** Sends the email verification link to the signed-in user. Returns an error text or null. */
+    suspend fun sendVerificationEmail(): String? {
+        val user = auth().currentUser ?: return "Sign in first."
+        return try {
+            user.sendEmailVerification().await()
+            null
+        } catch (_: Exception) {
+            "Could not send the email. Check your connection and try again."
+        }
+    }
+
     /** Removes the signed-in user's synced data from this phone. */
     private suspend fun clearLocalAccount(context: Context) {
         val app = context.applicationContext
@@ -139,6 +150,7 @@ object AuthRepo {
             p.remove(Keys.habitLast("pushups_paid"))
             Keys.HABIT_IDS.forEach { id -> p.remove(Keys.habitLast(id)) }
         }
+        runCatching { UserData.clearLocal(app) }
     }
 
     suspend fun signOut(context: Context) {
@@ -149,12 +161,22 @@ object AuthRepo {
         ShieldService.stop(app)
     }
 
-    /** Deletes the synced record and the sign-in account. */
+    /** Deletes the synced record, all saved subcollections, and the sign-in account. */
     suspend fun deleteAccount(context: Context) {
         val app = context.applicationContext
         val user = auth().currentUser ?: return
         try {
-            FirebaseFirestore.getInstance().collection("users").document(user.uid).delete().await()
+            UserData.deleteUserCloudData(user.uid)
+            // Remove this user's own habit requests too.
+            val db = FirebaseFirestore.getInstance()
+            val requests = runCatching {
+                db.collection("habitRequests").whereEqualTo("uid", user.uid).limit(100).get().await()
+            }.getOrNull()
+            if (requests != null && !requests.isEmpty) {
+                val batch = db.batch()
+                requests.documents.forEach { batch.delete(it.reference) }
+                runCatching { batch.commit().await() }
+            }
         } catch (_: Exception) {
             // If the record cannot be removed, still try to remove the account.
         }

@@ -7,6 +7,21 @@
   <meta name="description" content="The simple terms for using LockItAll and its website.">
   <meta name="theme-color" content="#0E0F0B">
   <link rel="canonical" href="https://lockitall.web.app/terms">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="LockItAll">
+  <meta property="og:title" content="Terms of Use — LockItAll">
+  <meta property="og:description" content="The simple terms for using LockItAll and its website.">
+  <meta property="og:url" content="https://lockitall.web.app/terms">
+  <meta property="og:image" content="https://lockitall.web.app/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Terms of Use — LockItAll">
+  <meta name="twitter:description" content="The simple terms for using LockItAll and its website.">
+  <meta name="twitter:image" content="https://lockitall.web.app/og-image.png">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
@@ -25,10 +40,10 @@
 
 <main class="wrap legal">
   <h1>Terms of Use</h1>
-  <p class="updated">Last updated: 26 December 2026</p>
+  <p class="updated">Last updated: 27 December 2026</p>
 
   <h2>The service</h2>
-  <p>LockItAll is a free Android app and website made by one builder in Nepal. It helps you spend less time in chosen apps by asking you to earn scrn points. You earn scrn points with real-world habit tasks (push-ups, touch grass, make your bed, clean your room, daily steps, reading, deep breathing, journaling, gratitude) or in a small arcade. While LockItAll is in beta it is free. There are no purchases or subscriptions.</p>
+  <p>LockItAll is a free Android app and website made by one builder in Nepal. It helps you spend less time in chosen apps by asking you to earn scrn points. You earn scrn points with real-world habit tasks (push-ups, touch grass, make your bed, clean your room, daily steps, reading, deep breathing, journaling, gratitude) or in a small arcade. On the first run you pick the habits you want for the month and you can ask for a new habit; the admin can add it for everyone. Habit tasks and streaks are saved to your account and shown in a year-end Wrapped. While LockItAll is in beta it is free. There are no purchases or subscriptions.</p>
 
   <h2>Your account</h2>
   <ul>
@@ -43,7 +58,7 @@
     <li>scrn points is an in-app token. Convert scrn points to screen time in the Convert tab: 10 scrn points = 1 minute in a blocked app. scrn points has no cash value. You cannot buy scrn points, sell it, or win money with it.</li>
     <li>Task rewards are as shown in the app. Most habit tasks pay once a day; push-ups and steps pay as you go up to the goal you choose. The two skill games (Target Tap and Stop the Bar) each pay 10 scrn points (1 minute) per win. Rewards and limits may change during beta.</li>
     <li>Push-up counts and photo checks are estimates made by software. A rep may be missed, and a photo check may pass or fail a photo you think is fine. You can add or remove a push-up rep by hand in the app.</li>
-    <li>Do not try to fake a task (for example with old photos or a video of someone else). Photo tasks are checked on your phone and by the Groq API.</li>
+    <li>Do not try to fake a task (for example with old photos or a video of someone else). Photo tasks are checked by the Groq API first, with the on-phone check as the offline fallback.</li>
   </ul>
 
   <h2>No real money</h2>
@@ -51,8 +66,10 @@
 
   <h2>Your photos and words</h2>
   <ul>
-    <li>Proof photos are sent through LockItAll's photo-check proxy to the Groq API for a pass or fail check. The AI check decides when you are online; on-phone labels are the offline fallback. LockItAll deletes the photo from the app after the check and does not keep it. The app checks GitHub's public releases API for a newer version.</li>
-    <li>Journal and gratitude words are never saved or sent. Do not enter anything you need to keep.</li>
+    <li>Proof photos are sent through LockItAll's photo-check proxy to the Groq API for a pass or fail check. The AI check runs first and decides when it answers; on-phone labels are the offline fallback. LockItAll deletes the photo from the app after the check and does not keep it. The app checks GitHub's public releases API for a newer version.</li>
+    <li>Journal and gratitude words are saved to your account so you can read them again. Only you and the app's admin (kaflesaksham2@gmail.com) can read them. Do not enter anything you would not want the admin to see, and do not rely on the app as your only copy of anything.</li>
+    <li>The admin can read all saved data (progress, habit history, usage events, saved words and habit requests) for support, request review and abuse checks. The admin does not sell it or share it with anyone else.</li>
+    <li>Daily reminders are local notifications on your phone. You can turn them off at any time in Setup.</li>
   </ul>
 
   <h2>Fair use</h2>

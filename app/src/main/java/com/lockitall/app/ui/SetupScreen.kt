@@ -1,5 +1,6 @@
 package com.lockitall.app.ui
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,14 +18,17 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,13 +40,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import com.lockitall.app.R
+import com.lockitall.app.data.AuthRepo
+import com.lockitall.app.data.HabitRepo
 import com.lockitall.app.data.SyncManager
 import com.lockitall.app.data.SyncStatus
+import com.lockitall.app.data.UserData
 import kotlinx.coroutines.launch
+import java.io.File
+import java.time.LocalDate
 
 @Composable
 fun SetupScreen(
@@ -55,7 +66,8 @@ fun SetupScreen(
     onContinue: () -> Unit,
     accountEmail: String,
     onSignOut: () -> Unit,
-    onDeleteAccount: suspend () -> String?
+    onDeleteAccount: suspend () -> String?,
+    onChangeMonth: () -> Unit
 ) {
     val ready = hasUsage && hasOverlay
     val context = LocalContext.current
@@ -76,6 +88,34 @@ fun SetupScreen(
     var confirmingDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var accountMessage by remember { mutableStateOf<String?>(null) }
+    var verifyMessage by remember { mutableStateOf<String?>(null) }
+    var verifying by remember { mutableStateOf(false) }
+
+    // Profile, month, reminder, export and Wrapped state.
+    val currentMonth = remember { UserData.monthKey() }
+    var nameInput by remember { mutableStateOf("") }
+    var dobInput by remember { mutableStateOf("") }
+    var profileMessage by remember { mutableStateOf<String?>(null) }
+    var profileOk by remember { mutableStateOf(false) }
+    var savedName by remember { mutableStateOf("") }
+    var savedDob by remember { mutableStateOf("") }
+    var reminder by remember { mutableStateOf("") }
+    var chosenNow by remember { mutableStateOf<List<String>>(emptyList()) }
+    var wrappedOpen by remember { mutableStateOf(false) }
+    var exportBusy by remember { mutableStateOf(false) }
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        nameInput = UserData.name(context)
+        dobInput = UserData.dob(context)
+        savedName = nameInput
+        savedDob = dobInput
+        reminder = UserData.reminderTime(context)
+        chosenNow = UserData.chosenFor(context, currentMonth)
+    }
+
+    val currentUser = AuthRepo.currentUser()
+    val adminNeedsVerify = UserData.isAdminEmail(accountEmail) && currentUser?.isEmailVerified == false
 
     Column(
         modifier = Modifier
@@ -138,7 +178,7 @@ fun SetupScreen(
             title = "Notifications (optional)",
             done = hasNotif,
             status = if (hasNotif) "On" else "Optional",
-            explanation = "Keeps the shield running in the background.",
+            explanation = "Keeps the shield running in the background and shows your daily reminder.",
             hint = "Allow notifications, then press Back.",
             buttonText = "Allow notifications",
             onClick = onAskNotifications
@@ -193,18 +233,209 @@ fun SetupScreen(
             )
         }
 
+        // ----- This month's habits -----
+        Spacer(Modifier.height(22.dp))
+        HorizontalDivider(color = LineColor)
+        Spacer(Modifier.height(14.dp))
+        SectionTitle("YOUR MONTH")
+        val allHabits = HabitRepo.all()
+        val monthNames = chosenNow.mapNotNull { id -> allHabits.firstOrNull { it.id == id }?.title }
+        Text(
+            text = UserData.monthLabel(currentMonth),
+            color = Paper,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = if (monthNames.isEmpty()) "No habits picked for this month yet." else monthNames.joinToString(" · "),
+            color = Muted,
+            fontSize = 13.sp,
+            lineHeight = 19.sp
+        )
+        Spacer(Modifier.height(6.dp))
+        TextButton(
+            onClick = onChangeMonth,
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
+        ) {
+            Text("Change this month's habits", color = Amber, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+
+        // ----- Profile -----
+        Spacer(Modifier.height(14.dp))
+        HorizontalDivider(color = LineColor)
+        Spacer(Modifier.height(14.dp))
+        SectionTitle("YOUR DETAILS")
+        OutlinedTextField(
+            value = nameInput,
+            onValueChange = { nameInput = it.take(40) },
+            label = { Text("Name") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = dobInput,
+            onValueChange = { dobInput = UserData.formatDobInput(it) },
+            label = { Text("Birthday (YYYY-MM-DD)") },
+            placeholder = { Text("For birthday wishes", color = Faint) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Your birthday is used for a birthday wish and your year-end Wrapped.",
+            color = Faint,
+            fontSize = 11.sp,
+            lineHeight = 15.sp
+        )
+        profileMessage?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, color = if (profileOk) WinGreen else Vermilion, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        val profileDirty = nameInput.trim() != savedName.trim() || dobInput != savedDob
+        Button(
+            onClick = {
+                if (dobInput.isNotBlank() && !UserData.validDob(dobInput)) {
+                    profileMessage = "Enter your birthday as YYYY-MM-DD, or leave it empty."
+                    profileOk = false
+                    return@Button
+                }
+                if (dobInput.isNotBlank() && LocalDate.parse(dobInput).year < 2013) {
+                    // Still allowed; the year is only shown to the user in their profile.
+                }
+                scope.launch {
+                    UserData.setProfile(context, nameInput, dobInput)
+                    savedName = nameInput
+                    savedDob = dobInput
+                    profileMessage = "Saved to your account."
+                    profileOk = true
+                }
+            },
+            enabled = profileDirty,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Save details", fontFamily = Display, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        }
+
+        // ----- Daily reminder -----
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = LineColor)
+        Spacer(Modifier.height(14.dp))
+        SectionTitle("DAILY REMINDER")
+        Text(
+            text = "One reminder a day on this phone. It is free and works without a server.",
+            color = Muted,
+            fontSize = 13.sp,
+            lineHeight = 18.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        val times = listOf("" to "Off", "09:00" to "9:00", "12:00" to "12:00", "18:00" to "18:00", "20:00" to "20:00")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            times.forEach { (value, label) ->
+                val on = reminder == value
+                androidx.compose.foundation.layout.Box(
+                    Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .clickable {
+                            reminder = value
+                            scope.launch { UserData.setReminderTime(context, value) }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        color = if (on) Amber else PanelRaised,
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, if (on) Amber else LineStrong),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = label,
+                                color = if (on) OnAmber else Paper,
+                                fontFamily = Display,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = if (reminder.isEmpty()) "Reminder is off." else "Reminder is on at $reminder every day.",
+            color = Faint,
+            fontSize = 11.sp
+        )
+
+        // ----- Your data -----
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = LineColor)
+        Spacer(Modifier.height(14.dp))
+        SectionTitle("YOUR DATA")
+        Text(
+            text = "Export everything saved about you as a JSON file, or see your year-end Wrapped.",
+            color = Muted,
+            fontSize = 13.sp,
+            lineHeight = 18.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    if (exportBusy) return@Button
+                    exportBusy = true
+                    exportMessage = null
+                    scope.launch {
+                        runCatching {
+                            val json = UserData.exportJson(context)
+                            val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+                            val file = File(dir, "lockitall-data.json")
+                            file.writeText(json)
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "application/json"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                putExtra(Intent.EXTRA_SUBJECT, "My LockItAll data")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(Intent.createChooser(send, "Share your LockItAll data"))
+                        }.onFailure { exportMessage = "Could not create the export file." }
+                        exportBusy = false
+                    }
+                },
+                enabled = !exportBusy,
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Paper)
+            ) {
+                Text(if (exportBusy) "Preparing…" else "Export my data", fontFamily = Display, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Button(
+                onClick = { wrappedOpen = true },
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Amber)
+            ) {
+                Text("Open Wrapped", fontFamily = Display, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        exportMessage?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, color = Vermilion, fontSize = 13.sp)
+        }
+
+        // ----- Account -----
         Spacer(Modifier.height(22.dp))
         HorizontalDivider(color = LineColor)
         Spacer(Modifier.height(14.dp))
 
-        Text(
-            text = "ACCOUNT",
-            color = Amber,
-            fontFamily = Display,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp,
-            letterSpacing = 1.4.sp
-        )
+        SectionTitle("ACCOUNT")
         Spacer(Modifier.height(4.dp))
         Text(
             text = accountEmail.ifBlank { "Signed in" },
@@ -214,6 +445,34 @@ fun SetupScreen(
         Spacer(Modifier.height(2.dp))
         Text(syncLabel, color = syncColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(2.dp))
+        if (adminNeedsVerify) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "This is the admin email. Verify your email to open the Admin tab.",
+                color = Amber,
+                fontSize = 12.sp,
+                lineHeight = 17.sp
+            )
+            TextButton(
+                onClick = {
+                    if (verifying) return@TextButton
+                    verifying = true
+                    verifyMessage = null
+                    scope.launch {
+                        val err = AuthRepo.sendVerificationEmail()
+                        verifying = false
+                        verifyMessage = err ?: "Verification email sent. Open the link, sign out, then sign in again."
+                    }
+                },
+                enabled = !verifying,
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
+            ) {
+                Text(if (verifying) "Sending…" else "Send verification email", color = Amber, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+            verifyMessage?.let {
+                Text(it, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(
                 onClick = {
@@ -243,7 +502,7 @@ fun SetupScreen(
             ) {
                 Column(Modifier.padding(12.dp)) {
                     Text(
-                        text = "Delete your account and its synced data (scrn points, screen time, block list, goals and habit progress)? This cannot be undone.",
+                        text = "Delete your account and all saved data (scrn points, screen time, block list, goals, profile, chosen habits, journal and gratitude words, habit history, usage events and Wrapped)? This cannot be undone.",
                         color = Paper,
                         fontSize = 13.sp,
                         lineHeight = 18.sp
@@ -289,6 +548,22 @@ fun SetupScreen(
         }
         Spacer(Modifier.height(16.dp))
     }
+
+    if (wrappedOpen) {
+        WrappedDialog(onDismiss = { wrappedOpen = false })
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        color = Amber,
+        fontFamily = Display,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 13.sp,
+        letterSpacing = 1.4.sp
+    )
 }
 
 @Composable

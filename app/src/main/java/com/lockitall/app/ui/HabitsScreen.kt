@@ -17,15 +17,19 @@ import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +43,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +63,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -77,28 +85,46 @@ import com.lockitall.app.data.Habit
 import com.lockitall.app.data.HabitKind
 import com.lockitall.app.data.HabitRepo
 import com.lockitall.app.data.PhotoCheck
+import com.lockitall.app.data.UserData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.acos
+import kotlin.math.max
 import kotlin.math.sqrt
 
 /**
  * Habits tab: real-world tasks that pay scrn points. 10 scrn points = 1 minute.
  */
 @Composable
-fun HabitsScreen() {
+fun HabitsScreen(onChangeMonth: () -> Unit) {
     val context = LocalContext.current
+    val custom by HabitRepo.customHabits.collectAsState()
+    val allHabits = HabitRepo.habits + custom
     var openHabit by remember { mutableStateOf<Habit?>(null) }
     var doneIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var doneDays by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var picked by remember { mutableStateOf<List<String>>(emptyList()) }
     var refresh by remember { mutableIntStateOf(0) }
+    var askOpen by remember { mutableStateOf(false) }
+    var wrappedOpen by remember { mutableStateOf(false) }
+    val month = UserData.monthKey()
+    val monthLabel = UserData.monthLabel(month)
+    val pinned = picked.mapNotNull { id -> allHabits.firstOrNull { it.id == id } }
+    val others = allHabits.filter { h -> pinned.none { it.id == h.id } }
+    val streak = UserData.streak(doneDays)
 
-    LaunchedEffect(refresh, openHabit) {
+    LaunchedEffect(Unit) { HabitRepo.refreshCustom(context) }
+
+    LaunchedEffect(refresh, openHabit, custom) {
         if (openHabit == null) {
-            val done = HabitRepo.habits
+            picked = UserData.chosenFor(context, month)
+            doneDays = UserData.doneDays(context)
+            val done = allHabits
                 .filter { it.kind != HabitKind.STEPS && it.kind != HabitKind.PUSHUP && HabitRepo.paidToday(context, it.id) > 0 }
                 .map { it.id }
             doneIds = done.toSet()
@@ -127,56 +153,110 @@ fun HabitsScreen() {
         )
         Spacer(Modifier.height(12.dp))
 
-        HabitRepo.habits.forEach { habit ->
-            val done = habit.id in doneIds
-            Surface(
-                color = Panel,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, if (done) WinGreen.copy(alpha = 0.45f) else LineColor),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+        // This month + streak
+        Surface(
+            color = Panel,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, LineColor),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+        ) {
+            Column(Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = habit.title.uppercase(Locale.US),
-                                color = Paper,
-                                fontFamily = Display,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp
-                            )
-                            if (done) {
-                                Spacer(Modifier.width(8.dp))
-                                Tag("DONE TODAY", WinGreen)
-                            }
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(habit.blurb, color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
-                        Spacer(Modifier.height(4.dp))
-                        Text(habit.rewardText, color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("STREAK", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                        Text(
+                            text = "${streak.first} day${if (streak.first == 1) "" else "s"}",
+                            color = Amber,
+                            fontFamily = Display,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 28.sp
+                        )
+                        Text("Best: ${streak.second} day${if (streak.second == 1) "" else "s"}", color = Faint, fontSize = 11.sp)
                     }
-                    Spacer(Modifier.width(10.dp))
-                    if (done) {
-                        Text("Done", color = WinGreen, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    } else {
-                        Button(
-                            onClick = { openHabit = habit },
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = OnAmber)
+                    Column(Modifier.weight(1.4f)) {
+                        Text(monthLabel.uppercase(Locale.US), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (pinned.isEmpty()) "No habits picked for this month." else pinned.joinToString(" · ") { it.title },
+                            color = Paper,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        TextButton(
+                            onClick = onChangeMonth,
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
                         ) {
-                            Text("Start", fontFamily = Display, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Change this month's habits", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+
+        if (LocalDate.now().monthValue == 12) {
+            Surface(
+                color = PanelRaised,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Amber.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clickable { wrappedOpen = true }
+            ) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "YOUR ${LocalDate.now().year} WRAPPED",
+                            color = Amber,
+                            fontFamily = Display,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp
+                        )
+                        Text("See your year in habits, words and streaks.", color = Muted, fontSize = 12.sp)
+                    }
+                    Tag("OPEN", Amber)
+                }
+            }
+        }
+
+        if (pinned.isNotEmpty()) {
+            Text(
+                text = "YOUR ${monthLabel.uppercase(Locale.US)} · PINNED",
+                color = Muted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            pinned.forEach { habit ->
+                HabitRow(habit = habit, done = habit.id in doneIds, onStart = { openHabit = habit })
+            }
+            if (others.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "ALL HABITS",
+                    color = Muted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+        others.forEach { habit ->
+            HabitRow(habit = habit, done = habit.id in doneIds, onStart = { openHabit = habit })
+        }
+
+        OutlinedButton(
+            onClick = { askOpen = true },
+            modifier = Modifier.fillMaxWidth().height(46.dp),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Can't find your habit? Ask for it", color = Amber, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(10.dp))
         Text(
-            text = "Your scrn points, 13+ setting, goals and daily task progress sync to your account. Photo tasks: the photo is checked on your phone and sent to Groq's API. Journal and gratitude words stay on screen and are never saved or sent. The step count stays on your phone.",
+            text = "Your account saves your scrn points, 13+ setting, goals, profile, monthly habits, habit history, usage events, and journal and gratitude words. Photo tasks: the AI check from Groq runs first, and the phone check is the offline fallback. The step count stays on your phone. The admin (kaflesaksham2@gmail.com) can read your saved data.",
             color = Faint,
             fontSize = 11.sp,
             lineHeight = 16.sp
@@ -186,6 +266,64 @@ fun HabitsScreen() {
 
     openHabit?.let { habit ->
         HabitDialog(habit = habit, onDismiss = { openHabit = null }, onRefresh = { refresh++ })
+    }
+    if (askOpen) {
+        HabitRequestDialog(onDismiss = { askOpen = false })
+    }
+    if (wrappedOpen) {
+        WrappedDialog(onDismiss = { wrappedOpen = false })
+    }
+}
+
+@Composable
+private fun HabitRow(habit: Habit, done: Boolean, onStart: () -> Unit) {
+    Surface(
+        color = Panel,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, if (done) WinGreen.copy(alpha = 0.45f) else LineColor),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = habit.title.uppercase(Locale.US),
+                        color = Paper,
+                        fontFamily = Display,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp
+                    )
+                    if (done) {
+                        Spacer(Modifier.width(8.dp))
+                        Tag("DONE TODAY", WinGreen)
+                    }
+                    if (habit.custom) {
+                        Spacer(Modifier.width(6.dp))
+                        Tag("NEW", WinGreen)
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(habit.blurb, color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(habit.rewardText, color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.width(10.dp))
+            if (done) {
+                Text("Done", color = WinGreen, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            } else {
+                Button(
+                    onClick = onStart,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = OnAmber)
+                ) {
+                    Text("Start", fontFamily = Display, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
     }
 }
 
@@ -226,6 +364,7 @@ private fun HabitDialog(habit: Habit, onDismiss: () -> Unit, onRefresh: () -> Un
                         HabitKind.STEPS -> StepsTask(habit)
                         HabitKind.TIMER -> TimedTask(habit)
                         HabitKind.WRITE -> WriteTask(habit)
+                        HabitKind.TAP -> TapTask(habit)
                     }
                 }
             }
@@ -235,27 +374,63 @@ private fun HabitDialog(habit: Habit, onDismiss: () -> Unit, onRefresh: () -> Un
 
 // ---------------------------------------------------------------------------
 // Push-ups: front camera + on-device pose detection counts the reps
+// The user faces the phone, so the count uses the arms and shoulders.
+// Hips and legs are optional: they only feed the body-line hint.
 // ---------------------------------------------------------------------------
 
-private const val PUSHUP_MIN_STRAIGHT = 150f
+private const val PUSHUP_ELBOW_DOWN = 110f
+private const val PUSHUP_ELBOW_UP = 136f
+private const val PUSHUP_SQUEEZE_DOWN = 0.70f
+private const val PUSHUP_SQUEEZE_UP = 1.10f
+private const val PUSHUP_STRAIGHT_ANGLE = 155f
+private const val PUSHUP_LOST_MS = 1200L
 
-private data class PushupForm(
-    val elbow: Float? = null,
-    val body: Float? = null,
-    val armsTracked: Boolean = false
-) {
-    val bodyStraight: Boolean get() = body != null && body >= PUSHUP_MIN_STRAIGHT
-    val proper: Boolean get() = bodyStraight && elbow != null
-}
+/** Joints that the skeleton overlay draws (head, arms, torso, legs). */
+private val PUSHUP_JOINTS = listOf(
+    PoseLandmark.NOSE,
+    PoseLandmark.LEFT_SHOULDER, PoseLandmark.RIGHT_SHOULDER,
+    PoseLandmark.LEFT_ELBOW, PoseLandmark.RIGHT_ELBOW,
+    PoseLandmark.LEFT_WRIST, PoseLandmark.RIGHT_WRIST,
+    PoseLandmark.LEFT_HIP, PoseLandmark.RIGHT_HIP,
+    PoseLandmark.LEFT_KNEE, PoseLandmark.RIGHT_KNEE,
+    PoseLandmark.LEFT_ANKLE, PoseLandmark.RIGHT_ANKLE
+)
+
+/** Bones drawn over the preview: pairs of ML Kit landmark types. */
+private val PUSHUP_BONES = listOf(
+    PoseLandmark.LEFT_SHOULDER to PoseLandmark.RIGHT_SHOULDER,
+    PoseLandmark.LEFT_SHOULDER to PoseLandmark.LEFT_ELBOW,
+    PoseLandmark.LEFT_ELBOW to PoseLandmark.LEFT_WRIST,
+    PoseLandmark.RIGHT_SHOULDER to PoseLandmark.RIGHT_ELBOW,
+    PoseLandmark.RIGHT_ELBOW to PoseLandmark.RIGHT_WRIST,
+    PoseLandmark.LEFT_SHOULDER to PoseLandmark.LEFT_HIP,
+    PoseLandmark.RIGHT_SHOULDER to PoseLandmark.RIGHT_HIP,
+    PoseLandmark.LEFT_HIP to PoseLandmark.RIGHT_HIP,
+    PoseLandmark.LEFT_HIP to PoseLandmark.LEFT_KNEE,
+    PoseLandmark.LEFT_KNEE to PoseLandmark.LEFT_ANKLE,
+    PoseLandmark.RIGHT_HIP to PoseLandmark.RIGHT_KNEE,
+    PoseLandmark.RIGHT_KNEE to PoseLandmark.RIGHT_ANKLE
+)
+
+/** One joint in the upright camera image. x and y are 0..1, y = 0 at the top. */
+private data class PushupPoint(val x: Float, val y: Float)
+
+/** The tracked pose for one frame, plus the image aspect (width / height). */
+private data class PushupFrame(
+    val points: Map<Int, PushupPoint> = emptyMap(),
+    val aspect: Float = 0.75f
+)
 
 private data class PushupUpdate(
     val reps: Int = 0,
     val elbow: Float? = null,
+    val squeeze: Float? = null,
     val body: Float? = null,
     val down: Boolean = false,
-    val armsTracked: Boolean = false
+    val armsTracked: Boolean = false,
+    val frame: PushupFrame = PushupFrame()
 ) {
-    val bodyStraight: Boolean get() = body != null && body >= PUSHUP_MIN_STRAIGHT
+    val bodyStraight: Boolean get() = body != null && body >= PUSHUP_STRAIGHT_ANGLE
 }
 
 @OptIn(ExperimentalGetImage::class)
@@ -266,11 +441,15 @@ private class PushupAnalyzer(
 
     private var reps = 0
     private var down = false
+    private var downSince = 0L
     private var lastRepAt = 0L
-    private var lastStraightAt = 0L
     private var lastSeenAt = 0L
     private var smoothElbow: Float? = null
+    private var smoothSqueeze: Float? = null
     private var smoothBody: Float? = null
+    private val tracked = HashMap<Int, PushupPoint>()
+    private var frameW = 1
+    private var frameH = 1
 
     override fun analyze(imageProxy: ImageProxy) {
         val media = imageProxy.image
@@ -278,7 +457,17 @@ private class PushupAnalyzer(
             imageProxy.close()
             return
         }
-        val input = InputImage.fromMediaImage(media, imageProxy.imageInfo.rotationDegrees)
+        val rotation = imageProxy.imageInfo.rotationDegrees
+        // ML Kit returns landmarks in the upright image. Swap the sides when
+        // the sensor image is turned 90 or 270 degrees.
+        if (rotation == 90 || rotation == 270) {
+            frameW = media.height
+            frameH = media.width
+        } else {
+            frameW = media.width
+            frameH = media.height
+        }
+        val input = InputImage.fromMediaImage(media, rotation)
         detector.process(input)
             .addOnSuccessListener { pose -> handle(pose) }
             .addOnCompleteListener { imageProxy.close() }
@@ -286,59 +475,101 @@ private class PushupAnalyzer(
 
     private fun handle(pose: Pose) {
         val now = android.os.SystemClock.elapsedRealtime()
-        val elbow = elbowAngle(pose)
-        val body = bodyAngle(pose)
-        if (elbow == null && body == null) {
+        val frame = buildFrame(pose, now)
+        val elbow = elbowAngle(frame)
+        val squeeze = squeezeRatio(frame)
+        val body = bodyAngle(frame)
+
+        if (elbow == null && squeeze == null) {
             // Lost tracking: drop only a half-done rep, never the count.
-            if (now - lastSeenAt > 1200L) down = false
-            onUpdate(PushupUpdate(reps = reps, elbow = smoothElbow, body = smoothBody, down = down, armsTracked = false))
+            if (now - lastSeenAt > PUSHUP_LOST_MS) down = false
+            onUpdate(
+                PushupUpdate(
+                    reps = reps, elbow = smoothElbow, squeeze = smoothSqueeze, body = smoothBody,
+                    down = down, armsTracked = false, frame = frame
+                )
+            )
             return
         }
         lastSeenAt = now
-        smoothElbow = if (elbow == null) smoothElbow else smooth(smoothElbow, elbow)
-        smoothBody = if (body == null) smoothBody else smooth(smoothBody, body)
+        if (elbow != null) smoothElbow = smooth(smoothElbow, elbow, snap = 35f, rate = 0.55f)
+        if (squeeze != null) smoothSqueeze = smooth(smoothSqueeze, squeeze, snap = 0.6f, rate = 0.5f)
+        if (body != null) smoothBody = smooth(smoothBody, body, snap = 40f, rate = 0.45f)
         updateCounter(now)
         onUpdate(
             PushupUpdate(
-                reps = reps,
-                elbow = smoothElbow,
-                body = smoothBody,
-                down = down,
-                armsTracked = smoothElbow != null
+                reps = reps, elbow = smoothElbow, squeeze = smoothSqueeze, body = smoothBody,
+                down = down, armsTracked = true, frame = frame
             )
         )
     }
 
     /** Smooths small frame-to-frame jumps; a single bad frame cannot reset the rep. */
-    private fun smooth(previous: Float?, fresh: Float): Float {
+    private fun smooth(previous: Float?, fresh: Float, snap: Float, rate: Float): Float {
         if (previous == null) return fresh
         val delta = fresh - previous
-        return if (kotlin.math.abs(delta) > 35f) fresh else previous + delta * 0.45f
+        return if (kotlin.math.abs(delta) > snap) fresh else previous + delta * rate
     }
 
+    /**
+     * Counts one rep each time the chest goes down and comes back up.
+     * Down = elbow bent (or, when the elbow is hidden, the shoulders close to
+     * the hands). Up = arm straight again (or the shoulders far from the hands).
+     */
     private fun updateCounter(now: Long) {
-        val elbow = smoothElbow ?: return
-        val body = smoothBody
-        val straight = body != null && body >= PUSHUP_MIN_STRAIGHT
-        if (straight) lastStraightAt = now
-        // A short dip below 160 while moving still counts as a straight body.
-        val recentStraight = now - lastStraightAt <= 600L
+        val elbow = smoothElbow
+        val squeeze = smoothSqueeze
+        val isDown = (elbow != null && elbow <= PUSHUP_ELBOW_DOWN) ||
+            (elbow == null && squeeze != null && squeeze <= PUSHUP_SQUEEZE_DOWN)
+        val isUp = (elbow != null && elbow >= PUSHUP_ELBOW_UP) ||
+            (elbow == null && squeeze != null && squeeze >= PUSHUP_SQUEEZE_UP)
 
-        if (elbow < 110f && recentStraight) down = true
-        if (down && elbow > 145f && recentStraight && now - lastRepAt > 300L) {
-            reps += 1
-            down = false
-            lastRepAt = now
+        if (!down && isDown) {
+            down = true
+            downSince = now
         }
-        // Only throw away a half-done rep when the body line is wrong for a while.
-        if (down && !straight && now - lastStraightAt > 1200L) down = false
+        if (down) {
+            val rested = now - downSince >= 90L
+            if (isUp && rested && now - lastRepAt >= 300L) {
+                reps += 1
+                down = false
+                lastRepAt = now
+            } else if (now - downSince > 8000L) {
+                // Stuck in the low pose (resting on the floor, camera moved).
+                down = false
+            }
+        }
     }
 
-    private fun lm(pose: Pose, type: Int): Offset? {
-        val landmark = pose.getPoseLandmark(type) ?: return null
-        // 0.35 keeps arms and legs tracked in normal room light and at angles.
-        if (landmark.inFrameLikelihood < 0.35f) return null
-        return Offset(landmark.position.x, landmark.position.y)
+    /** Reads the visible joints, lightly smoothed, in 0..1 image coordinates. */
+    private fun buildFrame(pose: Pose, now: Long): PushupFrame {
+        val aspect = frameW.toFloat() / frameH.coerceAtLeast(1)
+        if (now - lastSeenAt > PUSHUP_LOST_MS) tracked.clear()
+        val out = HashMap<Int, PushupPoint>()
+        for (type in PUSHUP_JOINTS) {
+            val landmark = pose.getPoseLandmark(type) ?: continue
+            // 0.35 keeps arms tracked in normal room light and at angles.
+            if (landmark.inFrameLikelihood < 0.35f) continue
+            val fresh = PushupPoint(
+                (landmark.position.x / frameW).coerceIn(0f, 1f),
+                (landmark.position.y / frameH).coerceIn(0f, 1f)
+            )
+            val previous = tracked[type]
+            val point = if (previous == null) fresh else PushupPoint(
+                previous.x + (fresh.x - previous.x) * 0.5f,
+                previous.y + (fresh.y - previous.y) * 0.5f
+            )
+            out[type] = point
+        }
+        tracked.clear()
+        tracked.putAll(out)
+        return PushupFrame(out, aspect)
+    }
+
+    /** Isotropic point (units of image height), so the aspect does not skew angles. */
+    private fun pt(frame: PushupFrame, type: Int): Offset? {
+        val p = frame.points[type] ?: return null
+        return Offset(p.x * frame.aspect, p.y)
     }
 
     private fun angleAt(a: Offset?, b: Offset?, c: Offset?): Float? {
@@ -355,36 +586,94 @@ private class PushupAnalyzer(
     }
 
     /** Elbow angle: one arm is enough when the other arm is hidden. */
-    private fun elbowAngle(pose: Pose): Float? {
-        val angles = listOf(
-            angleAt(lm(pose, PoseLandmark.LEFT_SHOULDER), lm(pose, PoseLandmark.LEFT_ELBOW), lm(pose, PoseLandmark.LEFT_WRIST)),
-            angleAt(lm(pose, PoseLandmark.RIGHT_SHOULDER), lm(pose, PoseLandmark.RIGHT_ELBOW), lm(pose, PoseLandmark.RIGHT_WRIST))
-        ).filterNotNull()
+    private fun elbowAngle(frame: PushupFrame): Float? {
+        val angles = listOfNotNull(
+            angleAt(pt(frame, PoseLandmark.LEFT_SHOULDER), pt(frame, PoseLandmark.LEFT_ELBOW), pt(frame, PoseLandmark.LEFT_WRIST)),
+            angleAt(pt(frame, PoseLandmark.RIGHT_SHOULDER), pt(frame, PoseLandmark.RIGHT_ELBOW), pt(frame, PoseLandmark.RIGHT_WRIST))
+        )
         return if (angles.isEmpty()) null else angles.average().toFloat()
     }
 
     /**
-     * Body line: shoulder-hip-ankle when the feet are in frame, and
-     * shoulder-hip-knee as a fallback when the phone only sees to the knees.
+     * Fallback when the elbow is hidden: how far the hands sit below the
+     * shoulders, divided by the shoulder width. This grows at the top of a
+     * push-up and shrinks when the chest is low.
      */
-    private fun bodyAngle(pose: Pose): Float? {
-        val left = sideBody(pose, PoseLandmark.LEFT_SHOULDER, PoseLandmark.LEFT_HIP, PoseLandmark.LEFT_KNEE, PoseLandmark.LEFT_ANKLE)
-        val right = sideBody(pose, PoseLandmark.RIGHT_SHOULDER, PoseLandmark.RIGHT_HIP, PoseLandmark.RIGHT_KNEE, PoseLandmark.RIGHT_ANKLE)
+    private fun squeezeRatio(frame: PushupFrame): Float? {
+        val ls = pt(frame, PoseLandmark.LEFT_SHOULDER)
+        val rs = pt(frame, PoseLandmark.RIGHT_SHOULDER)
+        val lw = pt(frame, PoseLandmark.LEFT_WRIST)
+        val rw = pt(frame, PoseLandmark.RIGHT_WRIST)
+        val shoulders = listOfNotNull(ls, rs)
+        val wrists = listOfNotNull(lw, rw)
+        if (shoulders.isEmpty() || wrists.isEmpty()) return null
+        val shoulderY = shoulders.map { it.y }.average().toFloat()
+        val wristY = wrists.map { it.y }.average().toFloat()
+        val width = if (ls != null && rs != null) kotlin.math.abs(ls.x - rs.x) else 0.35f * frame.aspect
+        if (width < 0.03f) return null
+        return (wristY - shoulderY) / width
+    }
+
+    /**
+     * Optional body line (shoulder-hip-knee or shoulder-hip-ankle). It only
+     * shows when hips and legs are in view, and it never blocks a rep.
+     */
+    private fun bodyAngle(frame: PushupFrame): Float? {
+        val left = sideBody(frame, PoseLandmark.LEFT_SHOULDER, PoseLandmark.LEFT_HIP, PoseLandmark.LEFT_KNEE, PoseLandmark.LEFT_ANKLE)
+        val right = sideBody(frame, PoseLandmark.RIGHT_SHOULDER, PoseLandmark.RIGHT_HIP, PoseLandmark.RIGHT_KNEE, PoseLandmark.RIGHT_ANKLE)
         val angles = listOfNotNull(left, right)
         return if (angles.isEmpty()) null else angles.average().toFloat()
     }
 
-    private fun sideBody(pose: Pose, shoulder: Int, hip: Int, knee: Int, ankle: Int): Float? {
-        val s = lm(pose, shoulder)
-        val h = lm(pose, hip)
-        val k = lm(pose, knee)
-        val a = lm(pose, ankle)
-        val angles = listOfNotNull(
-            angleAt(s, h, a),
-            angleAt(s, h, k),
-            angleAt(h, k, a)
-        )
+    private fun sideBody(frame: PushupFrame, shoulder: Int, hip: Int, knee: Int, ankle: Int): Float? {
+        val s = pt(frame, shoulder)
+        val h = pt(frame, hip)
+        val angles = listOfNotNull(angleAt(s, h, pt(frame, knee)), angleAt(s, h, pt(frame, ankle)))
         return if (angles.isEmpty()) null else angles.average().toFloat()
+    }
+}
+
+/**
+ * Draws the tracked body as lines over the front-camera preview.
+ * PreviewView mirrors the front camera and fills the box (center crop), so
+ * the x axis is flipped here and the image is scaled to cover the canvas.
+ */
+private fun DrawScope.drawPushupSkeleton(update: PushupUpdate) {
+    val frame = update.frame
+    if (frame.points.isEmpty()) return
+    val aspect = frame.aspect.coerceAtLeast(0.1f)
+    val scale = max(size.width / aspect, size.height)
+    val offX = (size.width - aspect * scale) / 2f
+    val offY = (size.height - scale) / 2f
+    fun map(type: Int): Offset? {
+        val p = frame.points[type] ?: return null
+        val x = offX + p.x * aspect * scale
+        val y = offY + p.y * scale
+        return Offset(size.width - x, y)
+    }
+
+    val lineColor = when {
+        !update.armsTracked -> Amber
+        update.body != null && !update.bodyStraight -> Vermilion
+        update.down -> Amber
+        else -> WinGreen
+    }
+    val shadow = Color.Black.copy(alpha = 0.45f)
+    val boneWidth = 5.dp.toPx()
+    val shadowWidth = 9.dp.toPx()
+    val jointRadius = 6.dp.toPx()
+
+    for ((from, to) in PUSHUP_BONES) {
+        val a = map(from) ?: continue
+        val b = map(to) ?: continue
+        drawLine(shadow, a, b, strokeWidth = shadowWidth, cap = StrokeCap.Round)
+        drawLine(lineColor, a, b, strokeWidth = boneWidth, cap = StrokeCap.Round)
+    }
+    for (type in PUSHUP_JOINTS) {
+        val p = map(type) ?: continue
+        val r = if (type == PoseLandmark.NOSE) jointRadius * 0.6f else jointRadius
+        drawCircle(shadow, radius = r + 2.dp.toPx(), center = p)
+        drawCircle(Paper, radius = r, center = p)
     }
 }
 
@@ -416,7 +705,7 @@ private fun PushupTask(habit: Habit) {
             ResultPanel(
                 won = (earned ?: 0) > 0,
                 headline = "+${earned ?: 0} scrn points",
-                title = "You did $reps proper push-ups",
+                title = "You did $reps push-ups",
                 detail = "New balance includes ${earned ?: 0} scrn points. Convert them in the Convert tab. 10 scrn points = 1 minute.",
                 buttonText = "Done",
                 onButton = {
@@ -435,7 +724,7 @@ private fun PushupTask(habit: Habit) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text("The front camera counts your push-ups.", color = Paper, fontSize = 15.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
-            Text("Keep your body straight and your whole body in view. Frames stay on the phone.", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text("Face the camera and keep your shoulders, arms and hands in view. Lines show the body it tracks. Frames stay on the phone.", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
             Button(onClick = { permLauncher.launch(Manifest.permission.CAMERA) }) {
                 Text("Allow camera", fontFamily = Display, fontSize = 18.sp)
@@ -454,12 +743,21 @@ private fun PushupTask(habit: Habit) {
             try {
                 val p = future.get()
                 provider = p
-                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                // Same 4:3 shape for the preview and the analysis frames, so the
+                // skeleton lines sit exactly on the body in the preview.
+                val selector = ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                    .build()
+                val preview = Preview.Builder()
+                    .setResolutionSelector(selector)
+                    .build()
+                    .also { it.surfaceProvider = previewView.surfaceProvider }
                 val d = PoseDetection.getClient(
                     PoseDetectorOptions.Builder().setDetectorMode(PoseDetectorOptions.STREAM_MODE).build()
                 )
                 detector = d
                 val analysis = ImageAnalysis.Builder()
+                    .setResolutionSelector(selector)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
                     .also { it.setAnalyzer(ContextCompat.getMainExecutor(context), PushupAnalyzer(d) { u -> update = u }) }
@@ -503,6 +801,18 @@ private fun PushupTask(habit: Habit) {
                 .border(1.dp, LineColor, RoundedCornerShape(10.dp))
         ) {
             AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+            val current = update
+            Canvas(Modifier.fillMaxSize()) { drawPushupSkeleton(current) }
+            if (reps > 0) {
+                Text(
+                    text = "$reps",
+                    color = Paper,
+                    fontFamily = Display,
+                    fontSize = 44.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
+                )
+            }
             if (cameraError != null) {
                 Text(
                     text = cameraError ?: "",
@@ -518,23 +828,24 @@ private fun PushupTask(habit: Habit) {
         Text(
             text = when {
                 cameraError != null -> cameraError ?: ""
-                current.body == null && current.elbow == null -> "Set the phone so your whole body is in view."
-                current.body == null -> "Show your shoulders, hips and legs in the frame."
-                !current.bodyStraight -> "Keep your body straight — hips up or down does not count."
-                current.elbow == null -> "Keep your arms in view."
+                current.elbow == null && current.squeeze == null -> "Face the camera. Show your shoulders, arms and hands in the frame."
                 current.down -> "Down… now push up."
                 else -> "Push up to start a rep."
             },
-            color = if (cameraError != null || (current.body != null && !current.bodyStraight)) Vermilion else Muted,
+            color = if (cameraError != null) Vermilion else Muted,
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-        current.body?.let { body ->
+        val readings = buildList {
+            current.elbow?.let { add("Elbow ${it.toInt()}°") }
+            current.body?.let { add("Body line ${it.toInt()}°") }
+            if (current.elbow == null && current.squeeze != null) add("Arms partly hidden · tracking hands")
+        }
+        if (readings.isNotEmpty()) {
             Text(
-                text = "Body line: ${body.toInt()}° (straight = ${PUSHUP_MIN_STRAIGHT.toInt()}° or more)" +
-                    (current.elbow?.let { " · Elbow: ${it.toInt()}°" } ?: ""),
-                color = if (current.bodyStraight) WinGreen else Vermilion,
+                text = readings.joinToString(" · "),
+                color = if (current.body != null && !current.bodyStraight) Vermilion else Muted,
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
@@ -569,7 +880,7 @@ private fun PushupTask(habit: Habit) {
 }
 
 // ---------------------------------------------------------------------------
-// Photo tasks: phone label check + AI check
+// Photo tasks: AI check first, phone label check as offline fallback
 // ---------------------------------------------------------------------------
 
 private enum class PhotoStage { IDLE, CHECKING, RESULT }
@@ -608,8 +919,10 @@ private fun PhotoTask(habit: Habit) {
                     verdict = result
                     if (result.passed) {
                         earned = HabitRepo.payOnce(context, habit.id, habit.dailyMax)
+                        UserData.recordEvent(context, "photo_check", "pass ${habit.id}")
                         stage = PhotoStage.RESULT
                     } else {
+                        UserData.recordEvent(context, "photo_check", "fail ${habit.id}")
                         stage = PhotoStage.RESULT
                     }
                 }
@@ -637,9 +950,7 @@ private fun PhotoTask(habit: Habit) {
                 headline = if (current.passed) "+$earned scrn points" else "NOT YET",
                 title = if (current.passed) "${habit.title} done" else "The photo did not show it",
                 detail = buildString {
-                    append("Phone check: ")
-                    append(when (current.onDevicePass) { true -> "pass"; false -> "fail"; null -> "not run" })
-                    append("  ·  AI check: ")
+                    append("AI check: ")
                     append(
                         when {
                             current.aiSkipped -> "skipped"
@@ -648,9 +959,11 @@ private fun PhotoTask(habit: Habit) {
                             else -> "not run"
                         }
                     )
+                    if (!current.aiSkipped && current.aiNote.isNotBlank()) append("\nAI: " + current.aiNote)
+                    append("\nPhone check (offline fallback): ")
+                    append(when (current.onDevicePass) { true -> "pass"; false -> "fail"; null -> "not run" })
                     val labels = if (current.labels.isEmpty()) "" else "\nPhone saw: " + current.labels.take(4).joinToString(", ")
                     append(labels)
-                    if (!current.aiSkipped && current.aiNote.isNotBlank()) append("\nAI: " + current.aiNote)
                     if (current.passed) append("\n10 scrn points = 1 minute.")
                 },
                 buttonText = if (current.passed) "Done" else "Try another photo",
@@ -677,7 +990,7 @@ private fun PhotoTask(habit: Habit) {
         Text(habit.blurb, color = Paper, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "The AI check from Groq decides when you are online. Labels on your phone are the offline fallback. The photo is not saved by LockItAll.",
+            text = "The AI check from Groq runs first and decides. Labels on your phone are the offline fallback. The photo is not saved by LockItAll.",
             color = Muted,
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
@@ -834,7 +1147,7 @@ private fun StepsTask(habit: Habit) {
 private fun TimedTask(habit: Habit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val total = if (habit.id == "breathing") HabitRepo.TIMER_SECONDS else HabitRepo.READING_SECONDS
+    val total = if (habit.seconds > 0) habit.seconds else if (habit.id == "breathing") HabitRepo.TIMER_SECONDS else HabitRepo.READING_SECONDS
     var left by remember { mutableIntStateOf(total) }
     var running by remember { mutableStateOf(false) }
     var earned by remember { mutableStateOf<Int?>(null) }
@@ -894,9 +1207,15 @@ private fun TimedTask(habit: Habit) {
             Spacer(Modifier.height(8.dp))
             Text("Follow the words with your breath for 2 minutes.", color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
         } else {
-            Text("READING", color = Amber, fontFamily = Display, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            val isReading = habit.id == "reading"
+            Text(if (isReading) "READING" else "TIMER", color = Amber, fontFamily = Display, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             Spacer(Modifier.height(8.dp))
-            Text("Open a book and read until the timer ends. Keep this screen open.", color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
+            Text(
+                if (isReading) "Open a book and read until the timer ends. Keep this screen open." else "${habit.blurb} Keep this screen open.",
+                color = Muted,
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center
+            )
         }
         Spacer(Modifier.height(16.dp))
         Text(
@@ -933,7 +1252,7 @@ private fun TimedTask(habit: Habit) {
 }
 
 // ---------------------------------------------------------------------------
-// Writing tasks: journaling and gratitude (words are never saved)
+// Writing tasks: journaling and gratitude (words are saved with the account)
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -962,7 +1281,7 @@ private fun WriteTask(habit: Habit) {
                 won = current > 0,
                 headline = "+$current scrn points",
                 title = "${habit.title} done",
-                detail = if (current > 0) "Your words were not saved or sent. 10 scrn points = 1 minute." else "This task already paid today.",
+                detail = if (current > 0) "Saved to your account. 10 scrn points = 1 minute." else "This task already paid today.",
                 buttonText = "Done",
                 onButton = { earned = null; text = "" }
             )
@@ -1000,13 +1319,74 @@ private fun WriteTask(habit: Habit) {
         Spacer(Modifier.height(8.dp))
         Button(
             onClick = {
-                scope.launch { earned = HabitRepo.payOnce(context, habit.id, habit.dailyMax) }
+                scope.launch {
+                    val paid = HabitRepo.payOnce(context, habit.id, habit.dailyMax)
+                    if (paid > 0) UserData.saveWriting(context, habit.id, text)
+                    earned = paid
+                }
             },
             enabled = canClaim,
             modifier = Modifier.fillMaxWidth().height(54.dp),
             shape = RoundedCornerShape(8.dp)
         ) {
             Text("Claim ${habit.dailyMax} scrn points", fontFamily = Display, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tap-done habits: custom habits the admin marked as "tap done"
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun TapTask(habit: Habit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var earned by remember { mutableStateOf<Int?>(null) }
+    var paidBefore by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        paidBefore = HabitRepo.paidToday(context, habit.id) > 0
+    }
+
+    val current = earned
+    if (current != null) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+            ResultPanel(
+                won = current > 0,
+                headline = "+$current scrn points",
+                title = "${habit.title} done",
+                detail = if (current > 0) "10 scrn points = 1 minute." else "This habit already paid today.",
+                buttonText = "Done",
+                onButton = { earned = null }
+            )
+        }
+        return
+    }
+
+    Column(
+        Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(habit.title.uppercase(Locale.US), color = Amber, fontFamily = Display, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(habit.blurb, color = Paper, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("This habit has no photo or timer check. Tap done when you finish it.", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
+        Spacer(Modifier.height(18.dp))
+        if (paidBefore) {
+            Text("This habit already paid today. Come back tomorrow.", color = Muted, fontSize = 15.sp, textAlign = TextAlign.Center)
+        } else {
+            Button(
+                onClick = {
+                    scope.launch { earned = HabitRepo.payOnce(context, habit.id, habit.dailyMax) }
+                },
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("Mark done · +${habit.dailyMax} scrn points", fontFamily = Display, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

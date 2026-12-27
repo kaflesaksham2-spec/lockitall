@@ -1,52 +1,192 @@
 rules_version = '2';
 
-// LockItAll account data.
+// LockItAll data.
 //
-// Each signed-in user has one private record: users/{uid}
-//   tokens        int    current scrn points balance (10 scrn points = 1 minute)
-//   screenMinutes int    screen time in minutes, converted from scrn points
-//   blockedApps   list   package names of the blocked apps
-//   age13         bool   chance games age confirmation
-//   pushupGoal    int    chosen push-up goal
-//   stepsGoal     int    chosen daily step goal
-//   habitDays     map    habit id -> last date (yyyy-MM-dd) it paid out
-//   updatedAt     time   server time of the last write
+// users/{uid}                    one private record per signed-in user:
+//   tokens, screenMinutes, blockedApps, age13, pushupGoal, stepsGoal,
+//   habitDays, email, name, dob, consentAt, monthHabits, reminderTime, updatedAt
+// users/{uid}/events/{id}        usage events: type, detail, date, at (epoch ms)
+// users/{uid}/habitLog/{id}      habit payouts: habitId, date, points, at
+// users/{uid}/writes/{id}        journal and gratitude words: kind, text, date, at
+// users/{uid}/wrapped/{year}     year-end summary numbers
+// habitRequests/{id}             "my habit is not in the list" requests
+// habits/{id}                    shared custom habits (admin writes only)
+// adminLogs/{id}                 admin action log (admin only)
 //
-// - A signed-in user can read, create, update and delete only their own record.
-// - The fields and sizes are checked on every write. The newer fields are
-//   optional so older app versions can still write their core record.
-// - Nothing else in the database can be read or written from the app or a browser.
+// - A signed-in user can read and write only their own data, and only with
+//   valid field types and sizes. Old app versions can still write their core record.
+// - The one and only admin is kaflesaksham2@gmail.com with a verified email.
+//   The admin can read and write every user's data and manage habits and requests.
+// - Nothing else in the database can be read or written.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    match /users/{uid} {
-      function isOwner() {
-        return request.auth != null && request.auth.uid == uid;
-      }
+    function isSignedIn() {
+      return request.auth != null;
+    }
 
-      function isValidRecord() {
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'kaflesaksham2@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function validId(id) {
+      return id.matches('^[A-Za-z0-9_-]{1,60}$');
+    }
+
+    // ---------- User records ----------
+    match /users/{uid} {
+      function validRecord() {
         let d = request.resource.data;
         return d.keys().hasOnly([
             'tokens', 'screenMinutes', 'blockedApps', 'age13',
-            'pushupGoal', 'stepsGoal', 'habitDays', 'updatedAt'
+            'pushupGoal', 'stepsGoal', 'habitDays', 'updatedAt',
+            'email', 'name', 'dob', 'consentAt', 'monthHabits', 'reminderTime'
           ])
           && d.tokens is int
           && d.tokens >= 0
           && d.tokens <= 1000000
-          && d.screenMinutes is int
-          && d.screenMinutes >= 0
-          && d.screenMinutes <= 1000000
           && d.blockedApps is list
           && d.blockedApps.size() <= 300
+          && (!('screenMinutes' in d) || (d.screenMinutes is int && d.screenMinutes >= 0 && d.screenMinutes <= 1000000))
           && (!('age13' in d) || d.age13 is bool)
           && (!('pushupGoal' in d) || (d.pushupGoal is int && d.pushupGoal >= 1 && d.pushupGoal <= 1000))
           && (!('stepsGoal' in d) || (d.stepsGoal is int && d.stepsGoal >= 1000 && d.stepsGoal <= 100000))
-          && (!('habitDays' in d) || (d.habitDays is map && d.habitDays.keys().size() <= 20))
+          && (!('habitDays' in d) || (d.habitDays is map && d.habitDays.keys().size() <= 60))
+          && (!('email' in d) || (d.email is string && d.email.size() <= 120))
+          && (!('name' in d) || (d.name is string && d.name.size() <= 40))
+          && (!('dob' in d) || (d.dob is string && d.dob.size() <= 10))
+          && (!('consentAt' in d) || (d.consentAt is int && d.consentAt >= 0 && d.consentAt <= 9000000000000))
+          && (!('monthHabits' in d) || (d.monthHabits is map && d.monthHabits.keys().size() <= 24))
+          && (!('reminderTime' in d) || (d.reminderTime is string && d.reminderTime.size() <= 5))
           && d.updatedAt == request.time;
       }
 
-      allow read, delete: if isOwner();
-      allow create, update: if isOwner() && isValidRecord();
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update: if (isOwner(uid) && validRecord()) || isAdmin();
+      allow delete: if isOwner(uid) || isAdmin();
+
+      match /events/{eventId} {
+        function validEntry() {
+          let d = request.resource.data;
+          return validId(eventId)
+            && d.keys().hasOnly(['type', 'detail', 'date', 'at'])
+            && d.type is string && d.type.size() <= 40
+            && d.detail is string && d.detail.size() <= 120
+            && d.date is string && d.date.size() <= 10
+            && d.at is int && d.at > 0;
+        }
+        allow read: if isOwner(uid) || isAdmin();
+        allow create, update: if (isOwner(uid) && validEntry()) || isAdmin();
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+
+      match /habitLog/{logId} {
+        function validEntry() {
+          let d = request.resource.data;
+          return validId(logId)
+            && d.keys().hasOnly(['habitId', 'date', 'points', 'at'])
+            && d.habitId is string && d.habitId.size() <= 60
+            && d.date is string && d.date.size() <= 10
+            && d.points is int && d.points >= 0 && d.points <= 100000
+            && d.at is int && d.at > 0;
+        }
+        allow read: if isOwner(uid) || isAdmin();
+        allow create, update: if (isOwner(uid) && validEntry()) || isAdmin();
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+
+      match /writes/{writeId} {
+        function validEntry() {
+          let d = request.resource.data;
+          return validId(writeId)
+            && d.keys().hasOnly(['kind', 'text', 'date', 'at'])
+            && d.kind in ['journal', 'gratitude']
+            && d.text is string && d.text.size() <= 5000
+            && d.date is string && d.date.size() <= 10
+            && d.at is int && d.at > 0;
+        }
+        allow read: if isOwner(uid) || isAdmin();
+        allow create, update: if (isOwner(uid) && validEntry()) || isAdmin();
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+
+      match /wrapped/{yearId} {
+        function validEntry() {
+          let d = request.resource.data;
+          return validId(yearId)
+            && d.keys().hasOnly([
+              'year', 'habitPoints', 'habitCount', 'topHabit', 'topHabitCount',
+              'activeDays', 'bestStreak', 'journalCount', 'gratitudeCount', 'words', 'updatedAt'
+            ])
+            && d.year is int
+            && d.habitPoints is int
+            && d.habitCount is int
+            && d.topHabit is string && d.topHabit.size() <= 60
+            && d.topHabitCount is int
+            && d.activeDays is int
+            && d.bestStreak is int
+            && d.journalCount is int
+            && d.gratitudeCount is int
+            && d.words is int
+            && d.updatedAt is int;
+        }
+        allow read: if isOwner(uid) || isAdmin();
+        allow create, update: if (isOwner(uid) && validEntry()) || isAdmin();
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+    }
+
+    // ---------- Custom habit requests ----------
+    match /habitRequests/{requestId} {
+      function isOwnerDoc() {
+        return isSignedIn() && resource.data.uid == request.auth.uid;
+      }
+      function validNew() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid', 'email', 'title', 'description', 'status', 'createdAt', 'decidedAt', 'habitId', 'adminNote'])
+          && d.uid == request.auth.uid
+          && d.status == 'pending'
+          && d.title is string && d.title.size() >= 2 && d.title.size() <= 40
+          && d.description is string && d.description.size() <= 300
+          && d.createdAt is int && d.createdAt > 0
+          && (!('email' in d) || (d.email is string && d.email.size() <= 120));
+      }
+      allow get, list, delete: if isAdmin() || isOwnerDoc();
+      allow create: if isSignedIn() && validNew();
+      allow update: if isAdmin();
+    }
+
+    // ---------- Shared custom habits ----------
+    match /habits/{habitId} {
+      function validHabit() {
+        let d = request.resource.data;
+        return validId(habitId)
+          && d.keys().hasOnly(['title', 'blurb', 'dailyMax', 'kind', 'photoWords', 'photoTask', 'seconds', 'active', 'custom', 'createdAt'])
+          && d.title is string && d.title.size() >= 2 && d.title.size() <= 40
+          && d.blurb is string && d.blurb.size() <= 200
+          && d.dailyMax is int && d.dailyMax >= 1 && d.dailyMax <= 200
+          && d.kind in ['PHOTO', 'TIMER', 'TAP']
+          && d.active is bool
+          && (!('photoWords' in d) || (d.photoWords is list && d.photoWords.size() <= 30))
+          && (!('photoTask' in d) || (d.photoTask is string && d.photoTask.size() <= 600))
+          && (!('seconds' in d) || (d.seconds is int && d.seconds >= 30 && d.seconds <= 3600))
+          && (!('custom' in d) || d.custom is bool)
+          && (!('createdAt' in d) || d.createdAt is int);
+      }
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() && validHabit();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Admin log ----------
+    match /adminLogs/{logId} {
+      allow read, write: if isAdmin();
     }
 
     match /{document=**} {

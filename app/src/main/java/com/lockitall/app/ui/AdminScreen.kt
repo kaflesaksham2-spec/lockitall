@@ -119,17 +119,19 @@ fun AdminScreen() {
 
 @Composable
 private fun AdminUsers() {
-    val scope = rememberCoroutineScope()
     var users by remember { mutableStateOf<List<AdminRepo.AdminUser>?>(null) }
+    var installs by remember { mutableStateOf<List<AdminRepo.InstallRow>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var detailUid by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(refresh) {
         failed = false
-        val loaded = AdminRepo.loadUsers()
-        failed = loaded == null
-        users = loaded ?: emptyList()
+        val loadedUsers = AdminRepo.loadUsers()
+        val loadedInstalls = AdminRepo.loadInstalls()
+        failed = loadedUsers == null
+        users = loadedUsers ?: emptyList()
+        installs = loadedInstalls ?: emptyList()
     }
 
     val open = detailUid
@@ -138,12 +140,18 @@ private fun AdminUsers() {
         return
     }
 
+    val now = System.currentTimeMillis()
+    val week = 7L * 24 * 60 * 60 * 1000
+    val installList = installs ?: emptyList()
+    val activePhones = installList.count { now - it.lastSeenAt <= week }
+    val accountCount = users?.size ?: 0
+
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "USERS (${users?.size ?: "…"})",
+                text = "OVERVIEW",
                 color = Muted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -154,15 +162,70 @@ private fun AdminUsers() {
                 Text("Refresh", color = Amber, fontSize = 13.sp)
             }
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCard("PHONES", if (installs == null) "…" else installList.size.toString(), "installed", Modifier.weight(1f))
+            StatCard("ACTIVE", if (installs == null) "…" else activePhones.toString(), "used in 7 days", Modifier.weight(1f))
+            StatCard("USERS", if (users == null) "…" else accountCount.toString(), "signed in", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Read-only view. You can see everything here, but you cannot change another user's points or data.",
+            color = Faint,
+            fontSize = 11.sp,
+            lineHeight = 15.sp
+        )
+        if (failed) {
+            Spacer(Modifier.height(6.dp))
+            Text("Could not load the list. Check your connection.", color = Vermilion, fontSize = 12.sp)
+        }
+
+        AdminSection("PHONES ($activePhones active of ${installs?.size ?: "…"})")
+        val phones = installs
+        if (phones == null) {
+            Text("Loading phones…", color = Muted, fontSize = 13.sp)
+        } else if (phones.isEmpty()) {
+            Text("No phones yet. A phone shows up here after the user adds name and date of birth.", color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+        phones?.forEach { p ->
+            val active = now - p.lastSeenAt <= week
+            Surface(
+                color = Panel,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, LineColor),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable(enabled = p.uid.isNotBlank()) { detailUid = p.uid }
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = p.name.ifBlank { "No name yet" },
+                            color = Paper,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Tag(if (active) "USING" else "IDLE", if (active) WinGreen else Faint)
+                    }
+                    Text(p.email.ifBlank { "(no email saved yet)" }, color = Muted, fontSize = 12.sp)
+                    Text(
+                        text = "${p.model.ifBlank { "Phone" }} · Android ${p.android} · app ${p.appVersion.ifBlank { "?" }}",
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        text = "First open: ${AdminTime.format(p.firstSeenAt)} · Last open: ${AdminTime.format(p.lastSeenAt)}",
+                        color = Faint,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
+
+        AdminSection("USERS (${users?.size ?: "…"})")
         val list = users
         if (list == null) {
             Text("Loading users…", color = Muted, fontSize = 13.sp)
         } else if (list.isEmpty()) {
-            Text(
-                if (failed) "Could not load users. Check your connection." else "No users yet.",
-                color = Muted,
-                fontSize = 13.sp
-            )
+            Text("No users yet.", color = Muted, fontSize = 13.sp)
         }
         list?.forEach { u ->
             Surface(
@@ -184,7 +247,7 @@ private fun AdminUsers() {
                         fontSize = 12.sp
                     )
                     if (u.dob.isNotBlank()) {
-                        Text("Birthday: ${u.dob}", color = Faint, fontSize = 11.sp)
+                        Text("Date of birth: ${u.dob}", color = Faint, fontSize = 11.sp)
                     }
                 }
             }
@@ -194,20 +257,30 @@ private fun AdminUsers() {
 }
 
 @Composable
+private fun StatCard(label: String, value: String, sub: String, modifier: Modifier = Modifier) {
+    Surface(
+        color = Panel,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, LineColor),
+        modifier = modifier
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            Text(label, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+            Text(value, color = Amber, fontFamily = Display, fontSize = 28.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp)
+            Text(sub, color = Faint, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
 private fun AdminUserDetail(uid: String, onBack: () -> Unit) {
     var detail by remember { mutableStateOf<AdminRepo.UserDetail?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var tokenInput by remember { mutableStateOf("") }
-    var confirmDelete by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(uid, refresh) {
         loading = true
         detail = AdminRepo.loadUserDetail(uid)
-        tokenInput = detail?.user?.tokens?.toString() ?: ""
         loading = false
     }
 
@@ -232,12 +305,8 @@ private fun AdminUserDetail(uid: String, onBack: () -> Unit) {
             Text("Could not load this user.", color = Vermilion, fontSize = 13.sp)
             return@Column
         }
-        message?.let {
-            Text(it, color = if (it.startsWith("Done")) WinGreen else Vermilion, fontSize = 13.sp)
-            Spacer(Modifier.height(6.dp))
-        }
 
-        // Profile
+        // Profile (read-only)
         Text(
             text = d.user.email.ifBlank { "(no email saved yet)" },
             color = Paper,
@@ -246,158 +315,27 @@ private fun AdminUserDetail(uid: String, onBack: () -> Unit) {
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Name: ${d.user.name.ifBlank { "—" }}  ·  Birthday: ${d.user.dob.ifBlank { "—" }}",
+            text = "Name: ${d.user.name.ifBlank { "—" }}  ·  Date of birth: ${d.user.dob.ifBlank { "—" }}",
             color = Muted,
             fontSize = 13.sp
         )
         Text(text = "UID: ${d.user.uid}", color = Faint, fontSize = 11.sp)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Read-only. Scrn points: ${d.user.tokens} · Screen time: ${d.user.screenMinutes} min.",
+            color = Muted,
+            fontSize = 12.sp,
+            lineHeight = 17.sp
+        )
 
-        AdminSection("EDIT")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = tokenInput,
-                onValueChange = { tokenInput = it.filter { c -> c.isDigit() }.take(7) },
-                label = { Text("scrn points") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = {
-                    if (busy) return@Button
-                    busy = true
-                    message = null
-                    scope.launch {
-                        val ok = AdminRepo.setTokens(uid, tokenInput.toIntOrNull() ?: 0)
-                        busy = false
-                        message = if (ok) "Done: scrn points changed." else "Failed to change scrn points."
-                        refresh++
-                    }
-                },
-                enabled = !busy
-            ) {
-                Text("Set", fontFamily = Display, fontSize = 16.sp)
-            }
-        }
+        // Journal and gratitude words are private; the admin cannot read them.
+        Text(
+            text = "Journal and gratitude words are private. The admin cannot read them; only their counts feed Wrapped.",
+            color = Faint,
+            fontSize = 11.sp,
+            lineHeight = 15.sp
+        )
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedAction("Screen time = 0") {
-                if (busy) return@OutlinedAction
-                busy = true
-                message = null
-                scope.launch {
-                    val ok = AdminRepo.resetScreenMinutes(uid)
-                    busy = false
-                    message = if (ok) "Done: screen time reset." else "Failed to reset screen time."
-                    refresh++
-                }
-            }
-            OutlinedAction("Clear events") {
-                if (busy) return@OutlinedAction
-                busy = true
-                message = null
-                scope.launch {
-                    val ok = AdminRepo.clearSubcollection(uid, "events")
-                    busy = false
-                    message = if (ok) "Done: usage events deleted." else "Failed to clear events."
-                    refresh++
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedAction("Clear journal & gratitude") {
-                if (busy) return@OutlinedAction
-                busy = true
-                message = null
-                scope.launch {
-                    val ok = AdminRepo.clearSubcollection(uid, "writes")
-                    busy = false
-                    message = if (ok) "Done: journal and gratitude deleted." else "Failed to clear words."
-                    refresh++
-                }
-            }
-            OutlinedAction("Clear habit log") {
-                if (busy) return@OutlinedAction
-                busy = true
-                message = null
-                scope.launch {
-                    val ok = AdminRepo.clearSubcollection(uid, "habitLog")
-                    busy = false
-                    message = if (ok) "Done: habit log deleted." else "Failed to clear habit log."
-                    refresh++
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        if (!confirmDelete) {
-            TextButton(
-                onClick = { confirmDelete = true },
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 4.dp),
-                colors = ButtonDefaults.textButtonColors(contentColor = Vermilion)
-            ) {
-                Text("Delete all of this user's saved data", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            }
-        } else {
-            Surface(color = Panel, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Vermilion.copy(alpha = 0.6f)), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(
-                        text = "Delete this user's profile record, scrn points, events, journal, gratitude, habit log and Wrapped? The sign-in account stays until the user deletes it in Setup. This cannot be undone.",
-                        color = Paper,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row {
-                        TextButton(
-                            onClick = {
-                                if (busy) return@TextButton
-                                busy = true
-                                message = null
-                                scope.launch {
-                                    val ok = AdminRepo.deleteUserData(uid)
-                                    busy = false
-                                    confirmDelete = false
-                                    if (ok) {
-                                        onBack()
-                                    } else {
-                                        message = "Failed to delete user data."
-                                    }
-                                }
-                            },
-                            colors = ButtonDefaults.textButtonColors(contentColor = Vermilion)
-                        ) {
-                            Text("Delete forever", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        TextButton(onClick = { confirmDelete = false }) {
-                            Text("Cancel", color = Muted, fontSize = 14.sp)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Saved data
-        Spacer(Modifier.height(6.dp))
-        AdminSection("JOURNAL & GRATITUDE (${d.writes.size})")
-        if (d.writes.isEmpty()) Text("No saved words.", color = Faint, fontSize = 12.sp)
-        d.writes.forEach { w ->
-            Surface(color = Panel, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, LineColor), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                Column(Modifier.padding(10.dp)) {
-                    Text(
-                        text = "${w.kind.uppercase(Locale.US)} · ${w.date} · ${AdminTime.format(w.at)}",
-                        color = Amber,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(w.text, color = Paper, fontSize = 13.sp, lineHeight = 19.sp)
-                }
-            }
-        }
 
         AdminSection("HABIT HISTORY (${d.habitLog.size})")
         if (d.habitLog.isEmpty()) Text("No habits logged.", color = Faint, fontSize = 12.sp)

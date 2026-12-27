@@ -60,7 +60,6 @@ fun HabitPickerScreen(
     var selected by remember(initialSelected) { mutableStateOf(initialSelected) }
     var step by remember { mutableIntStateOf(0) }
     var askOpen by remember { mutableStateOf(false) }
-    val max = 5
 
     Column(
         Modifier
@@ -118,7 +117,7 @@ fun HabitPickerScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Pick up to $max. They sit at the top of your Habits tab for the month. You can change them any time.",
+                    text = "Pick as many as you want. They sit at the top of your Habits tab for the month. You can change them any time.",
                     color = Muted,
                     fontSize = 14.sp,
                     lineHeight = 20.sp
@@ -126,7 +125,6 @@ fun HabitPickerScreen(
                 Spacer(Modifier.height(14.dp))
                 habits.forEach { habit ->
                     val on = habit.id in selected
-                    val full = selected.size >= max && !on
                     Surface(
                         color = if (on) PanelRaised else Panel,
                         shape = RoundedCornerShape(10.dp),
@@ -134,7 +132,7 @@ fun HabitPickerScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 10.dp)
-                            .clickable(enabled = !full) {
+                            .clickable {
                                 selected = if (on) selected - habit.id else selected + habit.id
                             }
                     ) {
@@ -154,7 +152,7 @@ fun HabitPickerScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = habit.title.uppercase(Locale.US),
-                                        color = if (full) Faint else Paper,
+                                        color = Paper,
                                         fontFamily = Display,
                                         fontSize = 19.sp,
                                         fontWeight = FontWeight.Bold,
@@ -166,9 +164,9 @@ fun HabitPickerScreen(
                                     }
                                 }
                                 Spacer(Modifier.height(2.dp))
-                                Text(habit.blurb, color = if (full) Faint else Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                                Text(habit.blurb, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                                 Spacer(Modifier.height(3.dp))
-                                Text(habit.rewardText, color = if (full) Faint else Amber, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(habit.rewardText, color = Amber, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -182,7 +180,7 @@ fun HabitPickerScreen(
                 }
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    text = "${selected.size} of $max picked",
+                    text = "${selected.size} picked · tap a habit to add or remove it",
                     color = Muted,
                     fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth(),
@@ -220,7 +218,11 @@ fun HabitPickerScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "${chosen.size} habit${if (chosen.size == 1) "" else "s"} pinned for $label. The rest stay in the Habits tab.",
+                    text = if (chosen.size >= habits.size) {
+                        "All ${chosen.size} habits pinned for $label."
+                    } else {
+                        "${chosen.size} habit${if (chosen.size == 1) "" else "s"} pinned for $label. The rest stay in the Habits tab."
+                    },
                     color = Muted,
                     fontSize = 14.sp,
                     lineHeight = 20.sp

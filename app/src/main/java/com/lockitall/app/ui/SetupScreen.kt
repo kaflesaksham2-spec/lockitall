@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,7 +20,6 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,10 +53,15 @@ import com.lockitall.app.data.SyncStatus
 import com.lockitall.app.data.UserData
 import kotlinx.coroutines.launch
 import java.io.File
-import java.time.LocalDate
 
+/**
+ * First-run setup and the About page. It holds everything the user can change:
+ * phone permissions, month habits, name and date of birth, reminders, Wrapped,
+ * data export, and the account.
+ */
 @Composable
 fun SetupScreen(
+    firstRun: Boolean,
     hasUsage: Boolean,
     hasOverlay: Boolean,
     hasNotif: Boolean,
@@ -94,12 +99,15 @@ fun SetupScreen(
     // Profile, month, reminder, export and Wrapped state.
     val currentMonth = remember { UserData.monthKey() }
     var nameInput by remember { mutableStateOf("") }
-    var dobInput by remember { mutableStateOf("") }
+    var dobDay by remember { mutableStateOf("") }
+    var dobMonth by remember { mutableStateOf("") }
+    var dobYear by remember { mutableStateOf("") }
     var profileMessage by remember { mutableStateOf<String?>(null) }
     var profileOk by remember { mutableStateOf(false) }
     var savedName by remember { mutableStateOf("") }
     var savedDob by remember { mutableStateOf("") }
-    var reminder by remember { mutableStateOf("") }
+    var reminderOn by remember { mutableStateOf(false) }
+    var reminderBusy by remember { mutableStateOf(false) }
     var chosenNow by remember { mutableStateOf<List<String>>(emptyList()) }
     var wrappedOpen by remember { mutableStateOf(false) }
     var exportBusy by remember { mutableStateOf(false) }
@@ -107,10 +115,14 @@ fun SetupScreen(
 
     LaunchedEffect(Unit) {
         nameInput = UserData.name(context)
-        dobInput = UserData.dob(context)
+        val saved = UserData.dob(context)
         savedName = nameInput
-        savedDob = dobInput
-        reminder = UserData.reminderTime(context)
+        savedDob = saved
+        val (d, m, y) = splitDob(saved)
+        dobDay = d
+        dobMonth = m
+        dobYear = y
+        reminderOn = UserData.reminderTime(context).isNotEmpty()
         chosenNow = UserData.chosenFor(context, currentMonth)
     }
 
@@ -143,94 +155,87 @@ fun SetupScreen(
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            text = "Three steps to start.",
+            text = if (firstRun) "Three steps to start." else "About & settings.",
             color = Paper,
             fontFamily = Display,
             fontSize = 31.sp,
             fontWeight = FontWeight.SemiBold,
             lineHeight = 32.sp
         )
+        if (!firstRun) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Everything about your account, habits and phone is here. Change it any time.",
+                color = Muted,
+                fontSize = 14.sp,
+                lineHeight = 20.sp
+            )
+        }
         Spacer(Modifier.height(16.dp))
 
-        HorizontalDivider(color = LineColor)
-        SetupStep(
-            number = "01",
-            title = "Usage access",
-            done = hasUsage,
-            status = if (hasUsage) "Done" else "Needed",
-            explanation = "Lets LockItAll see which app is open.",
-            hint = "Tap LockItAll and turn on \"Permit usage access\", then press Back.",
-            buttonText = "Open Usage Access settings",
-            onClick = onOpenUsage
-        )
-        SetupStep(
-            number = "02",
-            title = "Display over other apps",
-            done = hasOverlay,
-            status = if (hasOverlay) "Done" else "Needed",
-            explanation = "Lets LockItAll show the shield over blocked apps at 0 minutes.",
-            hint = "Turn on \"Allow display over other apps\", then press Back.",
-            buttonText = "Open Display settings",
-            onClick = onOpenOverlay
-        )
-        SetupStep(
-            number = "03",
-            title = "Notifications (optional)",
-            done = hasNotif,
-            status = if (hasNotif) "On" else "Optional",
-            explanation = "Keeps the shield running in the background and shows your daily reminder.",
-            hint = "Allow notifications, then press Back.",
-            buttonText = "Allow notifications",
-            onClick = onAskNotifications
-        )
+        if (firstRun) {
+            HorizontalDivider(color = LineColor)
+            SetupStep(
+                number = "01",
+                title = "Usage access",
+                done = hasUsage,
+                status = if (hasUsage) "Done" else "Needed",
+                explanation = "Lets LockItAll see which app is open.",
+                hint = "Tap LockItAll and turn on \"Permit usage access\", then press Back.",
+                buttonText = "Open Usage Access settings",
+                onClick = onOpenUsage
+            )
+            SetupStep(
+                number = "02",
+                title = "Display over other apps",
+                done = hasOverlay,
+                status = if (hasOverlay) "Done" else "Needed",
+                explanation = "Lets LockItAll show the shield over blocked apps at 0 minutes.",
+                hint = "Turn on \"Allow display over other apps\", then press Back.",
+                buttonText = "Open Display settings",
+                onClick = onOpenOverlay
+            )
+            SetupStep(
+                number = "03",
+                title = "Notifications (optional)",
+                done = hasNotif,
+                status = if (hasNotif) "On" else "Optional",
+                explanation = "Keeps the shield running in the background and shows your reminders.",
+                hint = "Allow notifications, then press Back.",
+                buttonText = "Allow notifications",
+                onClick = onAskNotifications
+            )
 
-        Spacer(Modifier.height(18.dp))
-        Text(PRIVACY_TEXT, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
-        Spacer(Modifier.height(4.dp))
-        Row {
-            Text(
-                text = "Privacy Policy",
-                color = Amber,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .clickable { openUrl(context, PRIVACY_URL) }
-                    .padding(vertical = 6.dp)
-            )
-            Text("  ·  ", color = Faint, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
-            Text(
-                text = "Terms",
-                color = Amber,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .clickable { openUrl(context, TERMS_URL) }
-                    .padding(vertical = 6.dp)
-            )
-        }
+            Spacer(Modifier.height(18.dp))
+            Text(PRIVACY_TEXT, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(4.dp))
+            PolicyLinks()
 
-        Spacer(Modifier.height(18.dp))
-        Button(
-            onClick = onContinue,
-            enabled = ready,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(8.dp)
-        ) {
-            Text(
-                text = "Continue to block list",
-                fontFamily = Display,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.8.sp
-            )
-        }
-        if (!ready) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Finish steps 1 and 2 to continue. Step 3 is optional.",
-                color = Muted,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Spacer(Modifier.height(18.dp))
+            Button(
+                onClick = onContinue,
+                enabled = ready,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = "Continue to block list",
+                    fontFamily = Display,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp
+                )
+            }
+            if (!ready) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Finish steps 1 and 2 to continue. Step 3 is optional.",
+                    color = Muted,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
 
         // ----- This month's habits -----
@@ -268,24 +273,25 @@ fun SetupScreen(
         SectionTitle("YOUR DETAILS")
         OutlinedTextField(
             value = nameInput,
-            onValueChange = { nameInput = it.take(40) },
+            onValueChange = { nameInput = it.take(40); profileMessage = null },
             label = { Text("Name") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = dobInput,
-            onValueChange = { dobInput = UserData.formatDobInput(it) },
-            label = { Text("Birthday (YYYY-MM-DD)") },
-            placeholder = { Text("For birthday wishes", color = Faint) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth()
+        Spacer(Modifier.height(10.dp))
+        Text("Date of birth", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        DobFields(
+            day = dobDay,
+            month = dobMonth,
+            year = dobYear,
+            onDay = { dobDay = it; profileMessage = null },
+            onMonth = { dobMonth = it; profileMessage = null },
+            onYear = { dobYear = it; profileMessage = null }
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Your birthday is used for a birthday wish and your year-end Wrapped.",
+            text = "Your name and date of birth are saved with your account.",
             color = Faint,
             fontSize = 11.sp,
             lineHeight = 15.sp
@@ -295,21 +301,26 @@ fun SetupScreen(
             Text(it, color = if (profileOk) WinGreen else Vermilion, fontSize = 13.sp)
         }
         Spacer(Modifier.height(8.dp))
-        val profileDirty = nameInput.trim() != savedName.trim() || dobInput != savedDob
+        val joinedDob = joinDob(dobDay, dobMonth, dobYear)
+        val anyDobTyped = dobDay.isNotEmpty() || dobMonth.isNotEmpty() || dobYear.isNotEmpty()
+        val profileDirty = nameInput.trim() != savedName.trim() || joinedDob != savedDob || (anyDobTyped && joinedDob.isEmpty())
         Button(
             onClick = {
-                if (dobInput.isNotBlank() && !UserData.validDob(dobInput)) {
-                    profileMessage = "Enter your birthday as YYYY-MM-DD, or leave it empty."
+                val cleanName = nameInput.trim()
+                if (cleanName.isEmpty()) {
+                    profileMessage = "Type your name to save."
                     profileOk = false
                     return@Button
                 }
-                if (dobInput.isNotBlank() && LocalDate.parse(dobInput).year < 2013) {
-                    // Still allowed; the year is only shown to the user in their profile.
+                if (anyDobTyped && !UserData.validDob(joinedDob)) {
+                    profileMessage = "Enter a real date of birth. For example: day 27, month 12, year 2010."
+                    profileOk = false
+                    return@Button
                 }
                 scope.launch {
-                    UserData.setProfile(context, nameInput, dobInput)
-                    savedName = nameInput
-                    savedDob = dobInput
+                    UserData.setProfile(context, cleanName, joinedDob)
+                    savedName = cleanName
+                    savedDob = joinedDob
                     profileMessage = "Saved to your account."
                     profileOk = true
                 }
@@ -321,29 +332,33 @@ fun SetupScreen(
             Text("Save details", fontFamily = Display, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         }
 
-        // ----- Daily reminder -----
+        // ----- Reminders -----
         Spacer(Modifier.height(16.dp))
         HorizontalDivider(color = LineColor)
         Spacer(Modifier.height(14.dp))
-        SectionTitle("DAILY REMINDER")
+        SectionTitle("REMINDERS")
         Text(
-            text = "One reminder a day on this phone. It is free and works without a server.",
+            text = "Reminders run every 2 hours, from 8:00 to 22:00, on this phone. They are free and need no server.",
             color = Muted,
             fontSize = 13.sp,
             lineHeight = 18.sp
         )
         Spacer(Modifier.height(8.dp))
-        val times = listOf("" to "Off", "09:00" to "9:00", "12:00" to "12:00", "18:00" to "18:00", "20:00" to "20:00")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-            times.forEach { (value, label) ->
-                val on = reminder == value
-                androidx.compose.foundation.layout.Box(
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(false to "Off", true to "On").forEach { (value, label) ->
+                val on = reminderOn == value
+                Box(
                     Modifier
                         .weight(1f)
                         .height(38.dp)
                         .clickable {
-                            reminder = value
-                            scope.launch { UserData.setReminderTime(context, value) }
+                            if (reminderBusy) return@clickable
+                            reminderBusy = true
+                            reminderOn = value
+                            scope.launch {
+                                UserData.setReminderTime(context, if (value) "08:00" else "")
+                                reminderBusy = false
+                            }
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -353,7 +368,7 @@ fun SetupScreen(
                         border = BorderStroke(1.dp, if (on) Amber else LineStrong),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 text = label,
                                 color = if (on) OnAmber else Paper,
@@ -368,10 +383,34 @@ fun SetupScreen(
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            text = if (reminder.isEmpty()) "Reminder is off." else "Reminder is on at $reminder every day.",
+            text = if (reminderOn) "Reminders are on. Next one in 2 hours or less." else "Reminders are off.",
             color = Faint,
             fontSize = 11.sp
         )
+
+        // ----- Wrapped -----
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = LineColor)
+        Spacer(Modifier.height(14.dp))
+        SectionTitle("WRAPPED")
+        Text(
+            text = "Wrapped opens only at set times:\n" +
+                "• Weekly: Saturday and Sunday.\n" +
+                "• Monthly: the last 5 days of each month.\n" +
+                "• Yearly: the last 5 days of December.",
+            color = Muted,
+            fontSize = 13.sp,
+            lineHeight = 19.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = { wrappedOpen = true },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Amber)
+        ) {
+            Text("Open Wrapped", fontFamily = Display, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
 
         // ----- Your data -----
         Spacer(Modifier.height(16.dp))
@@ -379,51 +418,41 @@ fun SetupScreen(
         Spacer(Modifier.height(14.dp))
         SectionTitle("YOUR DATA")
         Text(
-            text = "Export everything saved about you as a JSON file, or see your year-end Wrapped.",
+            text = "Export everything saved about you as a JSON file.",
             color = Muted,
             fontSize = 13.sp,
             lineHeight = 18.sp
         )
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    if (exportBusy) return@Button
-                    exportBusy = true
-                    exportMessage = null
-                    scope.launch {
-                        runCatching {
-                            val json = UserData.exportJson(context)
-                            val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-                            val file = File(dir, "lockitall-data.json")
-                            file.writeText(json)
-                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "application/json"
-                                putExtra(Intent.EXTRA_STREAM, uri)
-                                putExtra(Intent.EXTRA_SUBJECT, "My LockItAll data")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            context.startActivity(Intent.createChooser(send, "Share your LockItAll data"))
-                        }.onFailure { exportMessage = "Could not create the export file." }
-                        exportBusy = false
-                    }
-                },
-                enabled = !exportBusy,
-                modifier = Modifier.weight(1f).height(48.dp),
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Paper)
-            ) {
-                Text(if (exportBusy) "Preparing…" else "Export my data", fontFamily = Display, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Button(
-                onClick = { wrappedOpen = true },
-                modifier = Modifier.weight(1f).height(48.dp),
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Amber)
-            ) {
-                Text("Open Wrapped", fontFamily = Display, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            }
+        Button(
+            onClick = {
+                if (exportBusy) return@Button
+                exportBusy = true
+                exportMessage = null
+                scope.launch {
+                    runCatching {
+                        val json = UserData.exportJson(context)
+                        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+                        val file = File(dir, "lockitall-data.json")
+                        file.writeText(json)
+                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_SUBJECT, "My LockItAll data")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(send, "Share your LockItAll data"))
+                    }.onFailure { exportMessage = "Could not create the export file." }
+                    exportBusy = false
+                }
+            },
+            enabled = !exportBusy,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Paper)
+        ) {
+            Text(if (exportBusy) "Preparing…" else "Export my data", fontFamily = Display, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
         exportMessage?.let {
             Spacer(Modifier.height(6.dp))
@@ -546,11 +575,103 @@ fun SetupScreen(
             Spacer(Modifier.height(6.dp))
             Text(accountMessage!!, color = Vermilion, fontSize = 13.sp, lineHeight = 18.sp)
         }
+
+        // ----- Phone permissions and app info (About page) -----
+        if (!firstRun) {
+            Spacer(Modifier.height(22.dp))
+            HorizontalDivider(color = LineColor)
+            Spacer(Modifier.height(14.dp))
+            SectionTitle("PHONE PERMISSIONS")
+            Spacer(Modifier.height(6.dp))
+            SetupStep(
+                number = "01",
+                title = "Usage access",
+                done = hasUsage,
+                status = if (hasUsage) "Done" else "Needed",
+                explanation = "Lets LockItAll see which app is open.",
+                hint = "Tap LockItAll and turn on \"Permit usage access\", then press Back.",
+                buttonText = "Open Usage Access settings",
+                onClick = onOpenUsage
+            )
+            SetupStep(
+                number = "02",
+                title = "Display over other apps",
+                done = hasOverlay,
+                status = if (hasOverlay) "Done" else "Needed",
+                explanation = "Lets LockItAll show the shield over blocked apps at 0 minutes.",
+                hint = "Turn on \"Allow display over other apps\", then press Back.",
+                buttonText = "Open Display settings",
+                onClick = onOpenOverlay
+            )
+            SetupStep(
+                number = "03",
+                title = "Notifications (optional)",
+                done = hasNotif,
+                status = if (hasNotif) "On" else "Optional",
+                explanation = "Keeps the shield running in the background and shows your reminders.",
+                hint = "Allow notifications, then press Back.",
+                buttonText = "Allow notifications",
+                onClick = onAskNotifications
+            )
+
+            Spacer(Modifier.height(8.dp))
+            SectionTitle("ABOUT LOCKITALL")
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "LockItAll helps you spend less time in chosen apps. You earn scrn points with real-world habits and convert them to screen time. 10 scrn points = 1 minute.",
+                color = Muted,
+                fontSize = 13.sp,
+                lineHeight = 19.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(PRIVACY_TEXT, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(4.dp))
+            PolicyLinks()
+
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = onContinue,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = "Back to the app",
+                    fontFamily = Display,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp
+                )
+            }
+        }
         Spacer(Modifier.height(16.dp))
     }
 
     if (wrappedOpen) {
         WrappedDialog(onDismiss = { wrappedOpen = false })
+    }
+}
+
+@Composable
+private fun PolicyLinks() {
+    val context = LocalContext.current
+    Row {
+        Text(
+            text = "Privacy Policy",
+            color = Amber,
+            fontSize = 13.sp,
+            modifier = Modifier
+                .clickable { openUrl(context, PRIVACY_URL) }
+                .padding(vertical = 6.dp)
+        )
+        Text("  ·  ", color = Faint, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
+        Text(
+            text = "Terms",
+            color = Amber,
+            fontSize = 13.sp,
+            modifier = Modifier
+                .clickable { openUrl(context, TERMS_URL) }
+                .padding(vertical = 6.dp)
+        )
     }
 }
 

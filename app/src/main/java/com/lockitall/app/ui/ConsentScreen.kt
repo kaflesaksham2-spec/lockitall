@@ -81,15 +81,16 @@ fun ConsentScreen(
             lineHeight = 20.sp
         )
         Spacer(Modifier.height(16.dp))
-        ConsentItem("Account", "Your email, name and date of birth (used for birthday wishes).")
+        ConsentItem("Account", "Your email, name and date of birth.")
         ConsentItem("Progress", "Your scrn points, screen time, block list, 13+ setting, goals and the habits you pick each month.")
         ConsentItem("Words", "Your journal and gratitude words, saved to your account.")
         ConsentItem("Activity", "Your habit history and usage events, like which parts you use most. The admin can see what you use most.")
-        ConsentItem("Wrapped", "A year-end summary built from your saved habit data.")
-        ConsentItem("Reminder", "A daily reminder time, if you turn reminders on. Reminders run on this phone.")
+        ConsentItem("Wrapped", "Weekly, monthly and yearly summaries built from your saved habit data.")
+        ConsentItem("Reminder", "Reminders every 2 hours, if you turn them on. They run on this phone.")
+        ConsentItem("Phone", "Your phone model, Android version, app version and last open time, so the admin can count installs.")
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Who can see it: only you and the app's admin (kaflesaksham2@gmail.com). That is the only admin account. Proof photos are sent to Groq's API for the AI check and are not kept. No ads. You can export or delete all your data in Setup.",
+            text = "Who can see it: only you and the app's admin (kaflesaksham2@gmail.com). That is the only admin account. The admin cannot read your journal and gratitude words. Proof photos are sent to Groq's API for the AI check and are not kept. No ads. You can export or delete all your data on the About page.",
             color = Muted,
             fontSize = 13.sp,
             lineHeight = 19.sp

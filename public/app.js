@@ -6,8 +6,8 @@
   var CONFIG = {
     githubUser: "kaflesaksham2-spec",
     repo: "lockitall",
-    tag: "v1.6",
-    apkName: "LockItAll-v1.6.apk"
+    tag: "v1.7",
+    apkName: "LockItAll-v1.7.apk"
   };
 
   var isPlaceholder = !CONFIG.githubUser;

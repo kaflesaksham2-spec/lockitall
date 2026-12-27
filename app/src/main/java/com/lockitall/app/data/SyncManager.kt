@@ -162,7 +162,7 @@ object SyncManager {
             val month = key as? String ?: continue
             if (!monthRegex.matches(month)) continue
             val ids = (value as? List<*>)?.filterIsInstance<String>()
-                ?.filter { UserData.isValidId(it) }?.distinct()?.take(10) ?: emptyList()
+                ?.filter { UserData.isValidId(it) }?.distinct()?.take(UserData.MAX_MONTH_HABITS) ?: emptyList()
             out[month] = ids
             if (out.size >= 24) break
         }
@@ -384,7 +384,7 @@ object SyncManager {
         "name" to state.name.take(40),
         "dob" to state.dob.take(10),
         "consentAt" to state.consentAt,
-        "monthHabits" to state.monthHabits.entries.take(24).associate { it.key to it.value.take(10) },
+        "monthHabits" to state.monthHabits.entries.take(24).associate { it.key to it.value.take(UserData.MAX_MONTH_HABITS) },
         "reminderTime" to state.reminderTime.take(5),
         "updatedAt" to FieldValue.serverTimestamp()
     )

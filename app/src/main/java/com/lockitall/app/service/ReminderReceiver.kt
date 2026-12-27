@@ -22,7 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** Shows the daily habit reminder notification. */
+/** Shows a habit reminder notification every 2 hours while reminders are on. */
 class ReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -53,11 +53,13 @@ class ReminderReceiver : BroadcastReceiver() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 val name = (prefs[Keys.NAME] ?: "").trim()
-                val title = if (name.isEmpty()) "Time for your habits" else "$name, time for your habits"
+                val slot = intent.getIntExtra("slot", -1)
+                val line = LINES[if (slot >= 0) slot % LINES.size else (System.currentTimeMillis() / 7_200_000L % LINES.size).toInt()]
+                val title = if (name.isEmpty()) line.first else "$name, ${line.first.replaceFirstChar { it.lowercase() }}"
                 val notification = NotificationCompat.Builder(app, ReminderScheduler.CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_notification)
                     .setContentTitle(title)
-                    .setContentText("Do one habit now to keep your streak going.")
+                    .setContentText(line.second)
                     .setContentIntent(open)
                     .setAutoCancel(true)
                     .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -78,12 +80,23 @@ class ReminderReceiver : BroadcastReceiver() {
                 "Habit reminders",
                 NotificationManager.IMPORTANCE_DEFAULT
             )
-            channel.description = "One daily reminder to do your habits."
+            channel.description = "Reminders every 2 hours to do your habits."
             nm.createNotificationChannel(channel)
         }
     }
 
     companion object {
         const val NOTIF_ID = 1002
+        // Short reminder lines, in the spirit of Duolingo's nudges.
+        private val LINES = listOf(
+            "Time for your habits" to "Do one habit now to keep your streak going.",
+            "Quick check-in" to "One small habit now earns scrn points for later.",
+            "Your streak needs you" to "Do one habit now. It takes a minute.",
+            "Ready for one habit?" to "Pick any habit and finish it. Then get back to your day.",
+            "Small step, big win" to "Finish one habit now and keep your streak alive.",
+            "Don't lose your streak" to "A short habit now keeps the streak going.",
+            "Habit time" to "You have a habit waiting. Tap to open the list.",
+            "One habit, that's all" to "Do one habit now. You will feel good after."
+        )
     }
 }

@@ -16,7 +16,9 @@ rules_version = '2';
 // - A signed-in user can read and write only their own data, and only with
 //   valid field types and sizes. Old app versions can still write their core record.
 // - The one and only admin is kaflesaksham2@gmail.com with a verified email.
-//   The admin can read and write every user's data and manage habits and requests.
+//   The admin can READ every user's data and phones (installs), and manage habits
+//   and requests. The admin cannot change another user's points or records.
+// installs/{id}                  one document per phone that opened the app
 // - Nothing else in the database can be read or written.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -68,8 +70,8 @@ service cloud.firestore {
       }
 
       allow read: if isOwner(uid) || isAdmin();
-      allow create, update: if (isOwner(uid) && validRecord()) || isAdmin();
-      allow delete: if isOwner(uid) || isAdmin();
+      allow create, update: if (isOwner(uid) && validRecord());
+      allow delete: if isOwner(uid);
 
       match /events/{eventId} {
         function validEntry() {
@@ -82,8 +84,8 @@ service cloud.firestore {
             && d.at is int && d.at > 0;
         }
         allow read: if isOwner(uid) || isAdmin();
-        allow create, update: if (isOwner(uid) && validEntry()) || isAdmin();
-        allow delete: if isOwner(uid) || isAdmin();
+        allow create, update: if (isOwner(uid) && validEntry());
+        allow delete: if isOwner(uid);
       }
 
       match /habitLog/{logId} {
@@ -97,8 +99,8 @@ service cloud.firestore {
             && d.at is int && d.at > 0;
         }
         allow read: if isOwner(uid) || isAdmin();
-        allow create, update: if (isOwner(uid) && validEntry()) || isAdmin();
-        allow delete: if isOwner(uid) || isAdmin();
+        allow create, update: if (isOwner(uid) && validEntry());
+        allow delete: if isOwner(uid);
       }
 
       match /writes/{writeId} {
@@ -111,9 +113,9 @@ service cloud.firestore {
             && d.date is string && d.date.size() <= 10
             && d.at is int && d.at > 0;
         }
-        allow read: if isOwner(uid) || isAdmin();
-        allow create, update: if (isOwner(uid) && validEntry()) || isAdmin();
-        allow delete: if isOwner(uid) || isAdmin();
+        allow read: if isOwner(uid);
+        allow create, update: if (isOwner(uid) && validEntry());
+        allow delete: if isOwner(uid);
       }
 
       match /wrapped/{yearId} {
@@ -137,9 +139,35 @@ service cloud.firestore {
             && d.updatedAt is int;
         }
         allow read: if isOwner(uid) || isAdmin();
-        allow create, update: if (isOwner(uid) && validEntry()) || isAdmin();
-        allow delete: if isOwner(uid) || isAdmin();
+        allow create, update: if (isOwner(uid) && validEntry());
+        allow delete: if isOwner(uid);
       }
+    }
+
+    // ---------- Phones (installs) ----------
+    // One document per phone that opened the app. A user writes only their own
+    // phone's document. The admin can read all of them (overview and who is using).
+    match /installs/{installId} {
+      function validInstall() {
+        let d = request.resource.data;
+        return validId(installId)
+          && d.keys().hasOnly(['uid', 'email', 'name', 'model', 'android', 'appVersion', 'firstSeenAt', 'lastSeenAt'])
+          && d.uid == request.auth.uid
+          && d.email is string && d.email.size() <= 120
+          && d.name is string && d.name.size() <= 40
+          && d.model is string && d.model.size() <= 60
+          && d.android is int && d.android >= 1 && d.android <= 100
+          && d.appVersion is string && d.appVersion.size() <= 12
+          && d.firstSeenAt is int && d.firstSeenAt > 0
+          && d.lastSeenAt is int && d.lastSeenAt > 0;
+      }
+      function isOwnDoc() {
+        return isSignedIn() && resource.data.uid == request.auth.uid;
+      }
+      allow get, list: if isAdmin() || isOwnDoc();
+      allow create: if isSignedIn() && validInstall();
+      allow update: if isSignedIn() && resource.data.uid == request.auth.uid && validInstall();
+      allow delete: if isOwnDoc();
     }
 
     // ---------- Custom habit requests ----------

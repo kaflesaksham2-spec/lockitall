@@ -49,8 +49,12 @@ object Keys {
     // Chosen habits for each month: JSON map {"2026-12": ["pushups","bed"]}.
     val MONTH_HABITS = stringPreferencesKey("month_habits")
 
-    // Daily reminder time, "HH:mm". Empty = off.
+    // Reminder switch: "08:00" = on (every 2 hours), empty = off.
     val REMINDER_TIME = stringPreferencesKey("reminder_time")
+
+    // Random id for this phone, used to count installs for the admin overview.
+    val INSTALL_ID = stringPreferencesKey("install_id")
+    val INSTALL_FIRST = longPreferencesKey("install_first_at")
 
     // Shared custom habits from the admin, cached as a JSON array for offline use.
     val CUSTOM_HABITS = stringPreferencesKey("custom_habits")

@@ -1,6 +1,7 @@
 package com.lockitall.app.data
 
 import android.content.Context
+import android.os.Build
 import androidx.datastore.preferences.core.edit
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
@@ -39,7 +40,8 @@ object UserData {
     private const val MAX_LOG_ENTRIES = 2000
     private const val MAX_WRITES = 500
     private const val MAX_MONTHS = 24
-    private const val MAX_MONTH_HABITS = 10
+    // No real limit on how many habits a user picks: this is only a safety cap.
+    const val MAX_MONTH_HABITS = 500
     private const val FLUSH_BATCH = 40
 
     private val idRegex = Regex("^[A-Za-z0-9_-]{1,60}$")
@@ -177,7 +179,8 @@ object UserData {
         context.dataStore.data.first()[Keys.REMINDER_TIME] ?: ""
 
     suspend fun setReminderTime(context: Context, time: String) {
-        val v = if (timeRegex.matches(time)) time else ""
+        // "08:00" = reminders on (every 2 hours, 8:00 to 22:00); empty = off.
+        val v = if (time.isNotEmpty()) "08:00" else ""
         context.dataStore.edit { it[Keys.REMINDER_TIME] = v }
         if (v.isEmpty()) ReminderScheduler.cancel(context) else ReminderScheduler.schedule(context, v)
         recordEvent(context, if (v.isEmpty()) "reminder_off" else "reminder_set", v)
@@ -336,6 +339,23 @@ object UserData {
 
     // ---------- Wrapped ----------
 
+    enum class WrappedKind(val label: String) { WEEK("WEEK"), MONTH("MONTH"), YEAR("YEAR") }
+
+    /**
+     * Wrapped opens only at set times:
+     * - WEEK: Saturday and Sunday (the last 7 days).
+     * - MONTH: the last 5 days of each month.
+     * - YEAR: the last 5 days of December.
+     */
+    fun wrappedKindsToday(today: LocalDate = LocalDate.now()): List<WrappedKind> {
+        val out = ArrayList<WrappedKind>()
+        val dow = today.dayOfWeek.value // 1 = Monday ... 6 = Saturday, 7 = Sunday
+        if (dow == 6 || dow == 7) out.add(WrappedKind.WEEK)
+        if (today.dayOfMonth > today.lengthOfMonth() - 5) out.add(WrappedKind.MONTH)
+        if (today.monthValue == 12 && today.dayOfMonth > 31 - 5) out.add(WrappedKind.YEAR)
+        return out
+    }
+
     data class WrappedSummary(
         val year: Int,
         val habitPoints: Int,
@@ -349,10 +369,13 @@ object UserData {
         val words: Int
     )
 
-    suspend fun wrapped(context: Context, year: Int): WrappedSummary {
-        val prefix = "$year-"
-        val logs = habitLog(context).filter { it.date.startsWith(prefix) }
-        val ws = writes(context).filter { it.date.startsWith(prefix) }
+    suspend fun wrapped(context: Context, year: Int): WrappedSummary =
+        wrappedRange(context, "$year-01-01", "$year-12-31", year)
+
+    /** Summary for the days from [from] to [to] (both yyyy-MM-dd). */
+    suspend fun wrappedRange(context: Context, from: String, to: String, year: Int): WrappedSummary {
+        val logs = habitLog(context).filter { it.date >= from && it.date <= to }
+        val ws = writes(context).filter { it.date >= from && it.date <= to }
         val top = logs.groupingBy { it.habitId }.eachCount().maxByOrNull { it.value }
         val days = logs.map { it.date }.toSet()
         val (_, best) = streak(days)
@@ -661,7 +684,57 @@ object UserData {
         for (sub in listOf("events", "writes", "habitLog", "wrapped")) {
             deleteDocs(userRef.collection(sub))
         }
+        // This user's phones: remove them from the install list.
+        runCatching {
+            withTimeout(TIMEOUT_MS) {
+                val snap = db.collection("installs").whereEqualTo("uid", uid).get().await()
+                val batch = db.batch()
+                snap.documents.forEach { batch.delete(it.reference) }
+                if (!snap.isEmpty) batch.commit().await()
+            }
+        }
         runCatching { withTimeout(TIMEOUT_MS) { userRef.delete().await() } }
+    }
+
+    // ---------- Installs (admin overview only) ----------
+
+    /**
+     * Saves this phone in the shared "installs" list so the admin can see how many
+     * phones have the app, who uses it and when each phone was last open.
+     * One document per phone (random install id kept on the phone).
+     */
+    suspend fun registerInstall(context: Context) {
+        val user = AuthRepo.currentUser() ?: return
+        val prefs = runCatching { context.dataStore.data.first() }.getOrNull() ?: return
+        val id = prefs[Keys.INSTALL_ID]?.takeIf { isValidId(it) }
+            ?: UUID.randomUUID().toString().also { newId ->
+                runCatching { context.dataStore.edit { it[Keys.INSTALL_ID] = newId } }
+            }
+        val version = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
+        }.getOrDefault("").orEmpty().take(12)
+        val now = System.currentTimeMillis()
+        val first = prefs[Keys.INSTALL_FIRST] ?: now
+        if (prefs[Keys.INSTALL_FIRST] == null) {
+            runCatching { context.dataStore.edit { it[Keys.INSTALL_FIRST] = now } }
+        }
+        val data = mutableMapOf<String, Any>(
+            "uid" to user.uid,
+            "email" to (user.email ?: "").take(120),
+            "name" to (prefs[Keys.NAME] ?: "").take(40),
+            "model" to "${Build.MANUFACTURER.orEmpty()} ${Build.MODEL.orEmpty()}".trim().take(60),
+            "android" to Build.VERSION.SDK_INT,
+            "appVersion" to version,
+            "firstSeenAt" to first,
+            "lastSeenAt" to now
+        )
+        try {
+            withTimeout(TIMEOUT_MS) {
+                FirebaseFirestore.getInstance().collection("installs").document(id)
+                    .set(data, com.google.firebase.firestore.SetOptions.merge()).await()
+            }
+        } catch (_: Exception) {
+        }
     }
 
     /** Removes the signed-in user's local saved data from this phone. */

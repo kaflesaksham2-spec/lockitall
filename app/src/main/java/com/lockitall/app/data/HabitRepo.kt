@@ -239,7 +239,7 @@ object HabitRepo {
         val snap = try {
             withTimeout(TIMEOUT_MS) {
                 FirebaseFirestore.getInstance().collection("habits")
-                    .whereEqualTo("active", true).limit(60).get().await()
+                    .whereEqualTo("active", true).limit(200).get().await()
             }
         } catch (_: TimeoutCancellationException) {
             return

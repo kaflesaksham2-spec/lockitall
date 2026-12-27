@@ -1,16 +1,18 @@
 {
-  "version": "1.6",
-  "versionCode": 7,
-  "apkUrl": "https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.6/LockItAll-v1.6.apk",
-  "sha256": "62f9ab526205cefd77d23d06502bae41a8a526d41400341206492fdd087e0ea2",
-  "sizeBytes": 81164829,
+  "version": "1.7",
+  "versionCode": 8,
+  "apkUrl": "https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.7/LockItAll-v1.7.apk",
+  "sha256": "b92d52e83eb5e5e023ffc341d957813b78cc9b26c22e0697be2aae328669d769",
+  "sizeBytes": 81164833,
   "minAndroid": "8.0",
   "publishedAt": "2026-12-27",
   "changelog": [
-    "Push-ups count by themselves: the front camera detects each rep, so no tapping is needed.",
-    "A live body skeleton is drawn on the camera view, so you can see what the app tracks.",
-    "Push-up tracking is built for facing the camera: shoulders and arms count the reps, and hips or legs can be out of view.",
-    "If the camera misses a rep, the small +1 rep button is still there.",
-    "New in the app: first-run habit picker, custom habit requests, the admin screen, local reminders, birthday wishes, year-end Wrapped and full account sync."
+    "Add your name and date of birth first, right after sign-in. Date of birth now has three simple boxes: day, month, year.",
+    "Pick as many habits as you want for the month. The old 5-habit limit is gone, and every pick is saved to your account.",
+    "Reminders come every 2 hours, from 8:00 to 22:00, like friendly nudges. Turn them on or off in one tap.",
+    "Push-ups count by themselves with a live body skeleton. The small +1 and -1 tap buttons are gone.",
+    "Wrapped opens only at set times: Saturday and Sunday for the week, the last 5 days of each month, and the last 5 days of December for the year.",
+    "New About page: change your name, date of birth, month habits, reminders, permissions and account in one place.",
+    "Admin is view only: see how many phones have the app, who is using it and who they are, but no changes to anyone's scrn points or data."
   ]
 }

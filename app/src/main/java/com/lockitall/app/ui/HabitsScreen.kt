@@ -195,7 +195,20 @@ fun HabitsScreen(onChangeMonth: () -> Unit) {
             }
         }
 
-        if (LocalDate.now().monthValue == 12) {
+        val wrappedKinds = remember { UserData.wrappedKindsToday() }
+        if (wrappedKinds.isNotEmpty()) {
+            val wrappedTitle = when {
+                UserData.WrappedKind.YEAR in wrappedKinds -> "YOUR ${LocalDate.now().year} WRAPPED"
+                UserData.WrappedKind.MONTH in wrappedKinds -> "THIS MONTH WRAPPED"
+                else -> "THIS WEEK WRAPPED"
+            }
+            val wrappedSub = wrappedKinds.joinToString(" · ") { kind ->
+                when (kind) {
+                    UserData.WrappedKind.WEEK -> "Week"
+                    UserData.WrappedKind.MONTH -> "Month"
+                    UserData.WrappedKind.YEAR -> "Year"
+                }
+            }
             Surface(
                 color = PanelRaised,
                 shape = RoundedCornerShape(10.dp),
@@ -205,14 +218,14 @@ fun HabitsScreen(onChangeMonth: () -> Unit) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = "YOUR ${LocalDate.now().year} WRAPPED",
+                            text = wrappedTitle,
                             color = Amber,
                             fontFamily = Display,
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
                         )
-                        Text("See your year in habits, words and streaks.", color = Muted, fontSize = 12.sp)
+                        Text("$wrappedSub · habits, words and streaks.", color = Muted, fontSize = 12.sp)
                     }
                     Tag("OPEN", Amber)
                 }
@@ -256,7 +269,7 @@ fun HabitsScreen(onChangeMonth: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Your account saves your scrn points, 13+ setting, goals, profile, monthly habits, habit history, usage events, and journal and gratitude words. Photo tasks: the AI check from Groq runs first, and the phone check is the offline fallback. The step count stays on your phone. The admin (kaflesaksham2@gmail.com) can read your saved data.",
+            text = "Your account saves your scrn points, 13+ setting, goals, profile, monthly habits, habit history, usage events, and journal and gratitude words. Photo tasks: the AI check from Groq runs first, and the phone check is the offline fallback. The step count stays on your phone. The admin (kaflesaksham2@gmail.com) can read your saved data, except your journal and gratitude words.",
             color = Faint,
             fontSize = 11.sp,
             lineHeight = 16.sp
@@ -685,7 +698,6 @@ private fun PushupTask(habit: Habit) {
     var hasCam by remember { mutableStateOf(hasPermission(context, Manifest.permission.CAMERA)) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> hasCam = granted }
     var update by remember { mutableStateOf(PushupUpdate()) }
-    var manualReps by remember { mutableIntStateOf(0) }
     var session by remember { mutableIntStateOf(0) }
     var cameraError by remember { mutableStateOf<String?>(null) }
     var goal by remember { mutableIntStateOf(HabitRepo.PUSHUP_DEFAULT_GOAL) }
@@ -693,7 +705,7 @@ private fun PushupTask(habit: Habit) {
     val previewView = remember {
         PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
     }
-    val reps = (update.reps + manualReps).coerceAtLeast(0)
+    val reps = update.reps.coerceAtLeast(0)
 
     LaunchedEffect(Unit) { goal = HabitRepo.pushupGoal(context) }
     LaunchedEffect(hasCam) {
@@ -710,7 +722,6 @@ private fun PushupTask(habit: Habit) {
                 buttonText = "Done",
                 onButton = {
                     earned = null
-                    manualReps = 0
                     update = PushupUpdate()
                     cameraError = null
                     session += 1
@@ -851,20 +862,7 @@ private fun PushupTask(habit: Habit) {
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Camera missed one?", color = Faint, fontSize = 12.sp)
-            TextButton(onClick = { if (reps > 0) manualReps -= 1 }) {
-                Text("−1", color = if (reps > 0) Amber else Faint, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            }
-            TextButton(onClick = { manualReps += 1 }) {
-                Text("+1 rep", color = Amber, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            }
-        }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(8.dp))
         Button(
             onClick = {
                 val count = reps

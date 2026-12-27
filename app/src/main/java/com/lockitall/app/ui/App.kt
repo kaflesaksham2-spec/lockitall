@@ -91,6 +91,7 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
     val monthHabits = remember(prefs[Keys.MONTH_HABITS]) { UserData.parseMonthHabits(prefs[Keys.MONTH_HABITS]) }
     val picked = monthHabits[currentMonth].orEmpty()
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
 
     // Re-check the Android permissions every time the user comes back to the app.
     var permTick by remember { mutableIntStateOf(0) }
@@ -122,19 +123,23 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
         }
     }
 
-    // On sign-in (with consent): analytics on, app-open event, custom habits, daily reminder.
-    LaunchedEffect(signedIn, consentGiven) {
+    val dob = prefs[Keys.DOB] ?: ""
+    val name = prefs[Keys.NAME] ?: ""
+    val adminAccount = UserData.isAdmin(user)
+    val profileReady = name.isNotBlank() && UserData.validDob(dob)
+
+    // On sign-in (with consent): analytics on, app-open event, custom habits, reminders, install list.
+    LaunchedEffect(signedIn, consentGiven, profileReady) {
         if (signedIn && consentGiven) {
             AnalyticsRepo.setEnabled(context, true)
             UserData.recordEvent(context, "app_open")
             HabitRepo.refreshCustom(context)
             val time = UserData.reminderTime(context)
             if (time.isNotEmpty()) ReminderScheduler.schedule(context, time)
+            UserData.registerInstall(context)
         }
     }
 
-    val dob = prefs[Keys.DOB] ?: ""
-    val name = prefs[Keys.NAME] ?: ""
     val bdayAck = prefs[Keys.BDAY_ACK_YEAR] ?: ""
     val showBirthday = signedIn && consentGiven && UserData.isBirthdayToday(dob) && bdayAck != LocalDate.now().year.toString()
     LaunchedEffect(showBirthday) {
@@ -147,6 +152,15 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
             !consentGiven -> ConsentScreen(
                 email = user?.email.orEmpty(),
                 onAgree = { scope.launch { UserData.giveConsent(context) } },
+                onSignOut = { scope.launch { AuthRepo.signOut(context) } }
+            )
+            !adminAccount && !profileReady -> ProfileSetupScreen(
+                onDone = { n, d ->
+                    scope.launch {
+                        UserData.setProfile(context, n, d)
+                        UserData.registerInstall(context)
+                    }
+                },
                 onSignOut = { scope.launch { AuthRepo.signOut(context) } }
             )
             picked.isEmpty() || pickerOpen -> {
@@ -172,7 +186,8 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
                     )
                 }
             }
-            !setupDone -> SetupScreen(
+            !setupDone || aboutOpen -> SetupScreen(
+                firstRun = !setupDone && !aboutOpen,
                 hasUsage = hasUsage,
                 hasOverlay = hasOverlay,
                 hasNotif = hasNotif,
@@ -186,6 +201,7 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
                     }
                 },
                 onContinue = {
+                    aboutOpen = false
                     scope.launch { context.dataStore.edit { it[Keys.SETUP_DONE] = true } }
                 },
                 accountEmail = user?.email.orEmpty(),
@@ -206,13 +222,11 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
                 onTabConsumed = onTabConsumed,
                 hasUsage = hasUsage,
                 hasOverlay = hasOverlay,
-                isAdmin = UserData.isAdmin(user),
+                isAdmin = adminAccount,
                 birthdayName = if (showBirthday) name.ifBlank { "Friend" } else null,
                 onBirthdayAck = { scope.launch { UserData.ackBirthday(context) } },
                 onChangeMonth = { pickerOpen = true },
-                onOpenSetup = {
-                    scope.launch { context.dataStore.edit { it[Keys.SETUP_DONE] = false } }
-                },
+                onOpenSetup = { aboutOpen = true },
                 onOpenUsage = { SystemUtils.openUsageAccess(context) },
                 onOpenOverlay = { SystemUtils.openOverlaySettings(context) },
                 onToggleBlock = { pkg, on ->
@@ -439,7 +453,7 @@ private fun TopBar(tokens: Int, screenMinutes: Int, onOpenSetup: () -> Unit, mod
             }
             BalanceChip(tokens, screenMinutes)
             TextButton(onClick = onOpenSetup) {
-                Text("Setup", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("About", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         HorizontalDivider(color = LineColor)

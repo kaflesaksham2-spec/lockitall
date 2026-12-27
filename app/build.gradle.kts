@@ -33,8 +33,8 @@ android {
         applicationId = "com.lockitall.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.6"
+        versionCode = 8
+        versionName = "1.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "PHOTO_CHECK_URL", "\"$photoCheckUrl\"")
         // Phone ABIs only. Drops the emulator (x86) native libraries and halves the APK size.

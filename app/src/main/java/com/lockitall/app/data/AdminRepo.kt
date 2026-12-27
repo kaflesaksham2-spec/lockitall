@@ -35,11 +35,22 @@ object AdminRepo {
         val habitDays: Map<String, String>,
         val monthHabits: Map<String, List<String>>,
         val events: List<EventRow>,
-        val writes: List<WriteRow>,
         val habitLog: List<LogRow>
     )
 
     data class AdminHabit(val id: String, val habit: Habit?, val title: String, val kind: String, val points: Int, val active: Boolean)
+
+    data class InstallRow(
+        val installId: String,
+        val uid: String,
+        val email: String,
+        val name: String,
+        val model: String,
+        val android: Int,
+        val appVersion: String,
+        val firstSeenAt: Long,
+        val lastSeenAt: Long
+    )
 
     private suspend fun <T> io(timeoutMs: Long = TIMEOUT_MS, block: suspend () -> T): T? = try {
         withTimeout(timeoutMs) { block() }
@@ -67,16 +78,29 @@ object AdminRepo {
             .sortedBy { it.email.ifBlank { it.uid } }
     }
 
+    /** Every phone that has opened the app while signed in (one document per phone). */
+    suspend fun loadInstalls(): List<InstallRow>? = io {
+        db().collection("installs").limit(500).get().await().documents.map { d ->
+            InstallRow(
+                installId = d.id,
+                uid = d.getString("uid") ?: "",
+                email = d.getString("email") ?: "",
+                name = d.getString("name") ?: "",
+                model = d.getString("model") ?: "",
+                android = (d.getLong("android") ?: 0L).toInt(),
+                appVersion = d.getString("appVersion") ?: "",
+                firstSeenAt = d.getLong("firstSeenAt") ?: 0L,
+                lastSeenAt = d.getLong("lastSeenAt") ?: 0L
+            )
+        }.sortedByDescending { it.lastSeenAt }
+    }
+
     suspend fun loadUserDetail(uid: String): UserDetail? {
         val userRef = db().collection("users").document(uid)
         val doc = io { userRef.get().await() } ?: return null
         val events = io {
             userRef.collection("events").orderBy("at", Query.Direction.DESCENDING).limit(80).get().await()
                 .documents.map { EventRow(it.getString("type") ?: "", it.getString("detail") ?: "", it.getString("date") ?: "", it.getLong("at") ?: 0L) }
-        } ?: emptyList()
-        val writes = io {
-            userRef.collection("writes").orderBy("at", Query.Direction.DESCENDING).limit(100).get().await()
-                .documents.map { WriteRow(it.getString("kind") ?: "", it.getString("text") ?: "", it.getString("date") ?: "", it.getLong("at") ?: 0L) }
         } ?: emptyList()
         val log = io {
             userRef.collection("habitLog").orderBy("at", Query.Direction.DESCENDING).limit(100).get().await()
@@ -93,51 +117,12 @@ object AdminRepo {
             val ids = (v as? List<*>)?.filterIsInstance<String>()
             if (month != null && ids != null) month to ids else null
         }?.toMap() ?: emptyMap()
-        return UserDetail(userFromDoc(doc), blocked, habitDays, months, events, writes, log)
-    }
-
-    // ---------- User actions ----------
-
-    suspend fun setTokens(uid: String, tokens: Int): Boolean {
-        val value = tokens.coerceIn(0, MinutesRepo.MAX_TOKENS)
-        val ok = io { db().collection("users").document(uid).update("tokens", value).await() } != null
-        if (ok) log("set_tokens", uid, value.toString())
-        return ok
-    }
-
-    suspend fun resetScreenMinutes(uid: String): Boolean {
-        val ok = io { db().collection("users").document(uid).update("screenMinutes", 0).await() } != null
-        if (ok) log("reset_screen_time", uid, "")
-        return ok
-    }
-
-    suspend fun clearSubcollection(uid: String, name: String): Boolean {
-        if (name != "writes" && name != "events" && name != "habitLog") return false
-        val ref = db().collection("users").document(uid).collection(name)
-        var allOk = true
-        while (true) {
-            val snap = io { ref.limit(400).get().await() } ?: return false
-            if (snap.isEmpty) break
-            val batch = db().batch()
-            snap.documents.forEach { batch.delete(it.reference) }
-            val done = io { batch.commit().await() } != null
-            if (!done) {
-                allOk = false
-                break
-            }
-            if (snap.size() < 400) break
-        }
-        if (allOk) log("clear_$name", uid, "")
-        return allOk
-    }
-
-    suspend fun deleteUserData(uid: String): Boolean {
-        val ok = io(15_000L) { UserData.deleteUserCloudData(uid) } != null
-        if (ok) log("delete_user_data", uid, "")
-        return ok
+        return UserDetail(userFromDoc(doc), blocked, habitDays, months, events, log)
     }
 
     // ---------- Habit requests ----------
+    // Admin views are read-only for user data: the admin can read everything,
+    // but cannot change another user's points or records.
 
     suspend fun loadAllRequests(): List<UserData.HabitRequest>? = io {
         db().collection("habitRequests").limit(300).get().await().documents.map { UserData.requestFromDoc(it) }

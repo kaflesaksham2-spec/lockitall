@@ -1,6 +1,8 @@
 package com.lockitall.app.data
 
 import android.content.Context
+import com.lockitall.app.loki.LokiReactor
+import com.lockitall.app.service.LokiNotificationScheduler
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +24,10 @@ object MinutesRepo {
 
     const val TOKENS_PER_MINUTE = 10
     const val MAX_TOKENS = 1_000_000
+
+    /** Cost in scrn points: 10 per minute, or 45 for the 5-minute bundle.
+     *  The math lives in CoachEngine so unit tests can check it without Android. */
+    fun bundleCost(minutes: Int): Int = CoachEngine.bundleCost(minutes)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _tokens = MutableStateFlow(0)
@@ -92,12 +98,22 @@ object MinutesRepo {
         persist()
     }
 
-    fun addTokens(delta: Int) {
-        synchronized(this) {
+    fun addTokens(delta: Int, reason: String = "") {
+        val before = synchronized(this) {
             tokensDirty = true
-            _tokens.value = (_tokens.value.toLong() + delta.toLong()).coerceIn(0L, MAX_TOKENS.toLong()).toInt()
+            val old = _tokens.value
+            _tokens.value = (old.toLong() + delta.toLong()).coerceIn(0L, MAX_TOKENS.toLong()).toInt()
+            old
         }
         persist()
+        val real = _tokens.value - before
+        if (real != 0) PointsLedgerRepo.record(appContext, real, reason)
+        if (real > 0 && appContext != null) {
+            scope.launch {
+                runCatching { LokiReactor.maybePointsMilestone(appContext!!) }
+                runCatching { LokiNotificationScheduler.scheduleNext(appContext!!) }
+            }
+        }
     }
 
     fun setScreenMinutes(value: Int) {
@@ -111,7 +127,7 @@ object MinutesRepo {
     /** Converts scrn points to screen time. Returns false when the balance is too low. */
     fun convertToScreenTime(minutes: Int): Boolean {
         if (minutes <= 0) return false
-        val cost = minutes * TOKENS_PER_MINUTE
+        val cost = bundleCost(minutes)
         val ok = synchronized(this) {
             if (_tokens.value < cost) {
                 false
@@ -123,7 +139,10 @@ object MinutesRepo {
                 true
             }
         }
-        if (ok) persist()
+        if (ok) {
+            persist()
+            PointsLedgerRepo.record(appContext, -cost, "Converted $minutes min")
+        }
         return ok
     }
 }

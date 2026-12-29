@@ -183,6 +183,14 @@ object SyncManager {
         val local = localPrefs?.let {
             fromPrefs(it, MinutesRepo.tokens.value, MinutesRepo.screenMinutes.value, email)
         }
+        // Two-phone guard: if this phone changed points or screen time since the last
+        // synced copy, keep the phone's balance and push it instead of overwriting it.
+        val localChanged = local != null && CoachEngine.localBalanceChanged(
+            MinutesRepo.tokens.value,
+            localPrefs?.get(Keys.SYNCED_TOKENS),
+            MinutesRepo.screenMinutes.value,
+            localPrefs?.get(Keys.SYNCED_SCREEN)
+        )
 
         var pushed: State
         if (snap.exists()) {
@@ -222,8 +230,10 @@ object SyncManager {
             val remoteMonths = if (snap.contains("monthHabits")) parseRemoteMonths(snap) else (local?.monthHabits ?: emptyMap())
             val remoteReminder = snap.getString("reminderTime")?.take(5) ?: local?.reminderTime ?: ""
 
-            if (remoteTokens != MinutesRepo.tokens.value) MinutesRepo.setTokens(remoteTokens)
-            if (remoteScreen != MinutesRepo.screenMinutes.value) MinutesRepo.setScreenMinutes(remoteScreen)
+            val useTokens = if (localChanged) MinutesRepo.tokens.value else remoteTokens
+            val useScreen = if (localChanged) MinutesRepo.screenMinutes.value else remoteScreen
+            if (!localChanged && remoteTokens != MinutesRepo.tokens.value) MinutesRepo.setTokens(remoteTokens)
+            if (!localChanged && remoteScreen != MinutesRepo.screenMinutes.value) MinutesRepo.setScreenMinutes(remoteScreen)
             app.dataStore.edit { p ->
                 p[Keys.BLOCKED] = remoteBlocked
                 p[Keys.AGE_13] = remoteAge
@@ -247,8 +257,8 @@ object SyncManager {
                 remoteDays.forEach { (id, day) -> p[Keys.habitLast(id)] = day }
             }
             pushed = State(
-                tokens = remoteTokens,
-                screenMinutes = remoteScreen,
+                tokens = useTokens,
+                screenMinutes = useScreen,
                 blocked = remoteBlocked,
                 age13 = remoteAge,
                 pushupGoal = remotePushupGoal,
@@ -267,10 +277,12 @@ object SyncManager {
                 "age13", "pushupGoal", "stepsGoal", "habitDays",
                 "email", "name", "dob", "consentAt", "monthHabits", "reminderTime"
             ).all { snap.contains(it) }
-            if (!complete) {
+            if (!complete || localChanged) {
                 val ok = writeState(ref, pushed)
                 _status.value = if (ok) SyncStatus.SYNCED else SyncStatus.OFFLINE
             } else {
+                // Remote balance was applied cleanly: remember it as the synced copy.
+                markSynced(pushed.tokens, pushed.screenMinutes)
                 _status.value = SyncStatus.SYNCED
             }
         } else {
@@ -352,6 +364,7 @@ object SyncManager {
     private suspend fun writeState(ref: DocumentReference, state: State): Boolean {
         return try {
             withTimeout(TIMEOUT_MS) { ref.set(data(state)).await() }
+            markSynced(state.tokens, state.screenMinutes)
             true
         } catch (_: TimeoutCancellationException) {
             false
@@ -361,6 +374,7 @@ object SyncManager {
             // Older security rules do not allow the newer fields yet. Keep the core sync working.
             try {
                 withTimeout(TIMEOUT_MS) { ref.set(legacyData(state.tokens, state.blocked)).await() }
+                markSynced(state.tokens, null)
                 true
             } catch (_: TimeoutCancellationException) {
                 false
@@ -368,6 +382,17 @@ object SyncManager {
                 throw e
             } catch (_: Exception) {
                 false
+            }
+        }
+    }
+
+    /** Remembers which balances are known to be on the server (local only, never uploaded). */
+    private suspend fun markSynced(tokens: Int, screenMinutes: Int?) {
+        val app = appContext ?: return
+        runCatching {
+            app.dataStore.edit { p ->
+                p[Keys.SYNCED_TOKENS] = tokens
+                if (screenMinutes != null) p[Keys.SYNCED_SCREEN] = screenMinutes
             }
         }
     }

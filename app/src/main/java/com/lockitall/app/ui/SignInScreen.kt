@@ -298,16 +298,17 @@ fun SignInScreen(lastMethod: String?) {
 
 @Composable
 private fun GoogleButton(lastUsed: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Button(
+    OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(58.dp),
-        shape = RoundedCornerShape(8.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Paper,
-            contentColor = Ink,
-            disabledContainerColor = Paper.copy(alpha = 0.55f),
-            disabledContentColor = Ink.copy(alpha = 0.7f)
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(2.dp, LineColor),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = Panel,
+            contentColor = Paper,
+            disabledContainerColor = PanelRaised,
+            disabledContentColor = Faint
         )
     ) {
         Image(
@@ -337,7 +338,7 @@ private fun QuietButton(text: String, lastUsed: Boolean, enabled: Boolean, onCli
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().height(54.dp),
         shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, LineStrong),
+        border = BorderStroke(2.dp, LineStrong),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = Color.Transparent,
             contentColor = Paper,
@@ -360,11 +361,11 @@ private fun QuietButton(text: String, lastUsed: Boolean, enabled: Boolean, onCli
 
 @Composable
 private fun LastUsedBadge(onPaper: Boolean) {
-    val color = if (onPaper) Color(0xFF4A4738) else Amber
+    val color = if (onPaper) Muted else Amber
     Surface(
         shape = RoundedCornerShape(4.dp),
         color = Color.Transparent,
-        border = BorderStroke(1.dp, color.copy(alpha = 0.5f))
+        border = BorderStroke(2.dp, color.copy(alpha = 0.5f))
     ) {
         Text(
             text = "Last used",

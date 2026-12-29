@@ -72,7 +72,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/barlow_condensed_bold"
                 android:text="0 scrn points"
-                android:textColor="@color/amber"
+                android:textColor="@color/win_green"
                 android:textSize="26sp" />
         </LinearLayout>
 
@@ -81,9 +81,39 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:gravity="center"
-            android:text="Do a habit task or win in the arcade, then convert scrn points to screen time. 10 scrn points = 1 minute."
+            android:text="Do a habit task or win in the arcade, then convert scrn points to screen time. 10 scrn points = 1 minute. Or wait for a quick mission."
             android:textColor="@color/muted"
             android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/shieldWaitTimer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:text="Quick mission in 60s"
+            android:textColor="@color/blue"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnQuickMission"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_btn_tonal"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="@font/barlow_condensed_semibold"
+            android:gravity="center"
+            android:letterSpacing="0.06"
+            android:minHeight="54dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="Quick mission: 10 slow breaths · +5 scrn points"
+            android:textColor="@color/paper"
+            android:textSize="18sp"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/btnArcade"
@@ -118,7 +148,7 @@
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:text="Convert scrn points to screen time"
-            android:textColor="@color/amber"
+            android:textColor="@color/blue"
             android:textSize="19sp" />
 
         <TextView
@@ -139,6 +169,24 @@
             android:textColor="@color/paper"
             android:textSize="19sp"
             android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/btnEmergency"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_btn_outline"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="@font/barlow_condensed_semibold"
+            android:gravity="center"
+            android:letterSpacing="0.06"
+            android:minHeight="54dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="I need it now · 2 min (once a day)"
+            android:textColor="@color/blue"
+            android:textSize="18sp" />
 
         <TextView
             android:layout_width="wrap_content"

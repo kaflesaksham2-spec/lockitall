@@ -33,10 +33,9 @@ class BootReceiver : BroadcastReceiver() {
                 ) {
                     ShieldService.start(app)
                 }
-                // Put the daily habit reminder back after a reboot or update.
-                val reminder = runCatching { app.dataStore.data.first()[Keys.REMINDER_TIME] ?: "" }.getOrDefault("")
-                if (reminder.isNotEmpty() && AuthRepo.currentUser() != null) {
-                    ReminderScheduler.schedule(app, reminder)
+                // Put Loki's next smart check-in back after a reboot or update.
+                if (AuthRepo.currentUser() != null) {
+                    LokiNotificationScheduler.scheduleNext(app)
                 }
             } finally {
                 pending.finish()

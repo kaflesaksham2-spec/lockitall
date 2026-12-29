@@ -25,7 +25,6 @@ object AdminRepo {
         val dob: String
     )
 
-    data class EventRow(val type: String, val detail: String, val date: String, val at: Long)
     data class WriteRow(val kind: String, val text: String, val date: String, val at: Long)
     data class LogRow(val habitId: String, val date: String, val points: Int, val at: Long)
 
@@ -34,7 +33,6 @@ object AdminRepo {
         val blockedApps: List<String>,
         val habitDays: Map<String, String>,
         val monthHabits: Map<String, List<String>>,
-        val events: List<EventRow>,
         val habitLog: List<LogRow>
     )
 
@@ -98,10 +96,7 @@ object AdminRepo {
     suspend fun loadUserDetail(uid: String): UserDetail? {
         val userRef = db().collection("users").document(uid)
         val doc = io { userRef.get().await() } ?: return null
-        val events = io {
-            userRef.collection("events").orderBy("at", Query.Direction.DESCENDING).limit(80).get().await()
-                .documents.map { EventRow(it.getString("type") ?: "", it.getString("detail") ?: "", it.getString("date") ?: "", it.getLong("at") ?: 0L) }
-        } ?: emptyList()
+        // Tab history and app-open events are not shown to the admin.
         val log = io {
             userRef.collection("habitLog").orderBy("at", Query.Direction.DESCENDING).limit(100).get().await()
                 .documents.map { LogRow(it.getString("habitId") ?: "", it.getString("date") ?: "", (it.getLong("points") ?: 0L).toInt(), it.getLong("at") ?: 0L) }
@@ -117,7 +112,7 @@ object AdminRepo {
             val ids = (v as? List<*>)?.filterIsInstance<String>()
             if (month != null && ids != null) month to ids else null
         }?.toMap() ?: emptyMap()
-        return UserDetail(userFromDoc(doc), blocked, habitDays, months, events, log)
+        return UserDetail(userFromDoc(doc), blocked, habitDays, months, log)
     }
 
     // ---------- Habit requests ----------

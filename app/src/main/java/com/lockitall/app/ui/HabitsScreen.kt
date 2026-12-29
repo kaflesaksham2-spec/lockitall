@@ -23,6 +23,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,7 +36,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,6 +70,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -76,22 +80,32 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.datastore.preferences.core.emptyPreferences
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseLandmark
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
+import com.lockitall.app.R
 import com.lockitall.app.data.Habit
+import com.lockitall.app.data.HabitBrain
 import com.lockitall.app.data.HabitKind
 import com.lockitall.app.data.HabitRepo
+import com.lockitall.app.data.Keys
 import com.lockitall.app.data.PhotoCheck
+import com.lockitall.app.data.PhotoStats
 import com.lockitall.app.data.UserData
+import com.lockitall.app.data.dataStore
+import com.lockitall.app.loki.LokiEvent
+import com.lockitall.app.loki.LokiReactor
+import com.lockitall.app.util.Mascot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
+import java.util.Calendar
 import java.util.Locale
 import kotlin.math.acos
 import kotlin.math.max
@@ -101,29 +115,43 @@ import kotlin.math.sqrt
  * Habits tab: real-world tasks that pay scrn points. 10 scrn points = 1 minute.
  */
 @Composable
-fun HabitsScreen(onChangeMonth: () -> Unit) {
+fun HabitsScreen(
+    onChangeMonth: () -> Unit,
+    autoOpenFocus: Boolean = false,
+    onFocusConsumed: () -> Unit = {}
+) {
     val context = LocalContext.current
+    val prefs by context.dataStore.data.collectAsState(initial = emptyPreferences())
     val custom by HabitRepo.customHabits.collectAsState()
     val allHabits = HabitRepo.habits + custom
     var openHabit by remember { mutableStateOf<Habit?>(null) }
     var doneIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var doneDays by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var freezes by remember { mutableStateOf(0) }
     var picked by remember { mutableStateOf<List<String>>(emptyList()) }
     var refresh by remember { mutableIntStateOf(0) }
+    var brain by remember { mutableStateOf<HabitBrain.Report?>(null) }
+    var brainTick by remember { mutableIntStateOf(0) }
     var askOpen by remember { mutableStateOf(false) }
     var wrappedOpen by remember { mutableStateOf(false) }
     val month = UserData.monthKey()
     val monthLabel = UserData.monthLabel(month)
     val pinned = picked.mapNotNull { id -> allHabits.firstOrNull { it.id == id } }
     val others = allHabits.filter { h -> pinned.none { it.id == h.id } }
-    val streak = UserData.streak(doneDays)
+    val streak = UserData.streak(doneDays, freezes)
 
     LaunchedEffect(Unit) { HabitRepo.refreshCustom(context) }
+
+    LaunchedEffect(doneDays, picked, freezes, custom, brainTick) {
+        brain = HabitBrain.analyze(context)
+    }
 
     LaunchedEffect(refresh, openHabit, custom) {
         if (openHabit == null) {
             picked = UserData.chosenFor(context, month)
             doneDays = UserData.doneDays(context)
+            UserData.maybeAwardStreakFreeze(context, doneDays)
+            freezes = UserData.streakFreezes(context)
             val done = allHabits
                 .filter { it.kind != HabitKind.STEPS && it.kind != HabitKind.PUSHUP && HabitRepo.paidToday(context, it.id) > 0 }
                 .map { it.id }
@@ -156,8 +184,8 @@ fun HabitsScreen(onChangeMonth: () -> Unit) {
         // This month + streak
         Surface(
             color = Panel,
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, LineColor),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(2.dp, LineColor),
             modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
         ) {
             Column(Modifier.padding(14.dp)) {
@@ -166,13 +194,14 @@ fun HabitsScreen(onChangeMonth: () -> Unit) {
                         Text("STREAK", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                         Text(
                             text = "${streak.first} day${if (streak.first == 1) "" else "s"}",
-                            color = Amber,
+                            color = Flame,
                             fontFamily = Display,
-                            fontSize = 28.sp,
+                            fontSize = 30.sp,
                             fontWeight = FontWeight.Bold,
-                            lineHeight = 28.sp
+                            lineHeight = 30.sp
                         )
                         Text("Best: ${streak.second} day${if (streak.second == 1) "" else "s"}", color = Faint, fontSize = 11.sp)
+                        Text("Freezes: $freezes", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Column(Modifier.weight(1.4f)) {
                         Text(monthLabel.uppercase(Locale.US), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
@@ -195,6 +224,78 @@ fun HabitsScreen(onChangeMonth: () -> Unit) {
             }
         }
 
+        // Today's focus: the next habit to do, so a reminder tap lands on one clear task.
+        val focusHabit = pinned.firstOrNull { it.id !in doneIds }
+            ?: others.firstOrNull { it.id !in doneIds }
+            ?: pinned.firstOrNull()
+            ?: others.firstOrNull()
+        val allDoneToday = pinned.isNotEmpty() && pinned.all { it.id in doneIds } && others.none { it.id !in doneIds }
+        val doneToday = LocalDate.now().toString() in doneDays
+        val ignored = if (doneToday) 0 else prefs[Keys.REMINDER_IGNORED] ?: 0
+        val lokiMood = Mascot.mood(
+            doneToday = doneToday,
+            streak = streak.first,
+            freezes = freezes,
+            ignored = ignored,
+            hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        )
+        LaunchedEffect(autoOpenFocus) {
+            if (autoOpenFocus) {
+                val h = focusHabit
+                if (h != null && h.id !in doneIds) openHabit = h
+                onFocusConsumed()
+            }
+        }
+        Surface(
+            color = if (allDoneToday) AmberWash else Panel,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(2.dp, if (allDoneToday) Amber else LineColor),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(60.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (allDoneToday) Panel else AmberWash),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(lokiMood.res),
+                        contentDescription = "Loki the Lock",
+                        modifier = Modifier.size(46.dp)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("TODAY'S FOCUS", color = if (allDoneToday) WinGreen else Amber, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Spacer(Modifier.height(2.dp))
+                    if (allDoneToday) {
+                        Text("All habits done today. Great work.", color = WinGreen, fontFamily = Display, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    } else if (focusHabit == null) {
+                        Text("Pick habits for this month to get a focus.", color = Paper, fontSize = 14.sp)
+                    } else {
+                        Text(focusHabit.title.uppercase(Locale.US), color = Paper, fontFamily = Display, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, lineHeight = 22.sp)
+                        Text(focusHabit.blurb, color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                if (!allDoneToday && focusHabit != null) {
+                    if (focusHabit.id in doneIds) {
+                        Text("Done", color = WinGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        ChunkyButton(
+                            text = "Start",
+                            onClick = { openHabit = focusHabit },
+                            modifier = Modifier.width(92.dp),
+                            height = 48.dp,
+                            fontSize = 18.sp
+                        )
+                    }
+                }
+            }
+        }
+
         val wrappedKinds = remember { UserData.wrappedKindsToday() }
         if (wrappedKinds.isNotEmpty()) {
             val wrappedTitle = when {
@@ -210,27 +311,31 @@ fun HabitsScreen(onChangeMonth: () -> Unit) {
                 }
             }
             Surface(
-                color = PanelRaised,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, Amber.copy(alpha = 0.45f)),
+                color = AmberWash,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(2.dp, Amber),
                 modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clickable { wrappedOpen = true }
             ) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = wrappedTitle,
-                            color = Amber,
+                            color = WinGreen,
                             fontFamily = Display,
-                            fontSize = 19.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
                         )
-                        Text("$wrappedSub · habits, words and streaks.", color = Muted, fontSize = 12.sp)
+                        Text("$wrappedSub · habits, words and streaks.", color = Paper, fontSize = 12.sp)
                     }
-                    Tag("OPEN", Amber)
+                    Tag("OPEN", WinGreen)
                 }
             }
         }
+
+        CoachSection(onChanged = { refresh++; brainTick++ })
+
+        BrainCard(report = brain, onChange = { brainTick++ }, onHabitsChanged = { refresh++ })
 
         if (pinned.isNotEmpty()) {
             Text(
@@ -278,7 +383,7 @@ fun HabitsScreen(onChangeMonth: () -> Unit) {
     }
 
     openHabit?.let { habit ->
-        HabitDialog(habit = habit, onDismiss = { openHabit = null }, onRefresh = { refresh++ })
+        HabitDialog(habit = habit, onDismiss = { openHabit = null }, onRefresh = { refresh++; brainTick++ })
     }
     if (askOpen) {
         HabitRequestDialog(onDismiss = { askOpen = false })
@@ -292,8 +397,8 @@ fun HabitsScreen(onChangeMonth: () -> Unit) {
 private fun HabitRow(habit: Habit, done: Boolean, onStart: () -> Unit) {
     Surface(
         color = Panel,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, if (done) WinGreen.copy(alpha = 0.45f) else LineColor),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(2.dp, if (done) WinGreen.copy(alpha = 0.45f) else LineColor),
         modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
     ) {
         Row(
@@ -348,8 +453,8 @@ private fun HabitDialog(habit: Habit, onDismiss: () -> Unit, onRefresh: () -> Un
     ) {
         Surface(
             color = Panel,
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, LineColor),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(2.dp, LineColor),
             modifier = Modifier.fillMaxWidth().padding(12.dp).height(640.dp)
         ) {
             Column(Modifier.fillMaxSize().padding(14.dp)) {
@@ -808,8 +913,8 @@ private fun PushupTask(habit: Habit) {
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(Ink, RoundedCornerShape(10.dp))
-                .border(1.dp, LineColor, RoundedCornerShape(10.dp))
+                .background(Ink, RoundedCornerShape(16.dp))
+                .border(1.dp, LineColor, RoundedCornerShape(16.dp))
         ) {
             AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
             val current = update
@@ -894,6 +999,7 @@ private fun PhotoTask(habit: Habit) {
     var verdict by remember { mutableStateOf<PhotoCheck.Verdict?>(null) }
     var earned by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
+    var progressText by remember { mutableStateOf("Checking the photo…") }
 
     val takeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val uri = pendingUri
@@ -905,7 +1011,7 @@ private fun PhotoTask(habit: Habit) {
                     val bitmap = withContext(Dispatchers.IO) {
                         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
                     }
-                    if (bitmap == null) null else PhotoCheck.check(bitmap, habit)
+                    if (bitmap == null) null else PhotoCheck.check(bitmap, habit) { text -> progressText = text }
                 }.getOrNull()
                 withContext(Dispatchers.IO) {
                     runCatching { context.contentResolver.delete(uri, null, null) }
@@ -914,7 +1020,20 @@ private fun PhotoTask(habit: Habit) {
                     stage = PhotoStage.IDLE
                     message = "Could not read that photo. Try again."
                 } else {
+                    runCatching { PhotoStats.record(context, result) }
                     verdict = result
+                    scope.launch {
+                        runCatching {
+                            LokiReactor.react(
+                                context,
+                                when {
+                                    result.passed -> LokiEvent.PHOTO_PASS
+                                    result.retakeHint.isNotBlank() -> LokiEvent.PHOTO_RETAKE
+                                    else -> LokiEvent.PHOTO_FAIL
+                                }
+                            )
+                        }
+                    }
                     if (result.passed) {
                         earned = HabitRepo.payOnce(context, habit.id, habit.dailyMax)
                         UserData.recordEvent(context, "photo_check", "pass ${habit.id}")
@@ -936,6 +1055,19 @@ private fun PhotoTask(habit: Habit) {
         takeLauncher.launch(uri)
     }
 
+    if (stage == PhotoStage.CHECKING) {
+        Column(
+            Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(progressText, color = Amber, fontFamily = Display, fontSize = 20.sp)
+            Spacer(Modifier.height(6.dp))
+            Text("AI check first. If it cannot answer, the on-phone check runs.", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+        }
+        return
+    }
+
     val current = verdict
     if (stage == PhotoStage.RESULT && current != null) {
         Column(
@@ -946,8 +1078,9 @@ private fun PhotoTask(habit: Habit) {
             ResultPanel(
                 won = current.passed,
                 headline = if (current.passed) "+$earned scrn points" else "NOT YET",
-                title = if (current.passed) "${habit.title} done" else "The photo did not show it",
+                title = if (current.passed) "${habit.title} done" else current.failText,
                 detail = buildString {
+                    if (!current.passed && current.retakeHint.isNotBlank()) append(current.retakeHint + "\n")
                     append("AI check: ")
                     append(
                         when {
@@ -964,7 +1097,7 @@ private fun PhotoTask(habit: Habit) {
                     append(labels)
                     if (current.passed) append("\n10 scrn points = 1 minute.")
                 },
-                buttonText = if (current.passed) "Done" else "Try another photo",
+                buttonText = if (current.passed) "Done" else "Try again",
                 onButton = {
                     if (current.passed) {
                         stage = PhotoStage.IDLE
@@ -973,6 +1106,13 @@ private fun PhotoTask(habit: Habit) {
                         verdict = null
                         stage = PhotoStage.IDLE
                         if (hasCam) takePhoto() else permLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                },
+                secondaryText = if (current.passed) null else "Back",
+                onSecondary = if (current.passed) null else {
+                    {
+                        verdict = null
+                        stage = PhotoStage.IDLE
                     }
                 }
             )
@@ -988,7 +1128,7 @@ private fun PhotoTask(habit: Habit) {
         Text(habit.blurb, color = Paper, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "The AI check from Groq runs first and decides. Labels on your phone are the offline fallback. The photo is not saved by LockItAll.",
+            text = "The AI check runs first and decides. Labels on your phone are the offline fallback. A dark or blurry photo asks for a retake before any AI call. The photo is not saved by LockItAll.",
             color = Muted,
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
@@ -999,19 +1139,15 @@ private fun PhotoTask(habit: Habit) {
             Text(message ?: "", color = Vermilion, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(18.dp))
-        if (stage == PhotoStage.CHECKING) {
-            Text("Checking the photo…", color = Amber, fontFamily = Display, fontSize = 20.sp)
-        } else {
-            Button(
-                onClick = {
-                    message = null
-                    if (hasCam) takePhoto() else permLauncher.launch(Manifest.permission.CAMERA)
-                },
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text("Take a photo", fontFamily = Display, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-            }
+        Button(
+            onClick = {
+                message = null
+                if (hasCam) takePhoto() else permLauncher.launch(Manifest.permission.CAMERA)
+            },
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("Take a photo", fontFamily = Display, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -1258,6 +1394,7 @@ private fun WriteTask(habit: Habit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
+    var historyOpen by remember { mutableStateOf(false) }
     var earned by remember { mutableStateOf<Int?>(null) }
     var paidBefore by remember { mutableStateOf(false) }
     val isGratitude = habit.id == "gratitude"
@@ -1315,6 +1452,10 @@ private fun WriteTask(habit: Habit) {
             fontSize = 12.sp
         )
         Spacer(Modifier.height(8.dp))
+        TextButton(onClick = { historyOpen = true }, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)) {
+            Text("View past entries", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(8.dp))
         Button(
             onClick = {
                 scope.launch {
@@ -1328,6 +1469,107 @@ private fun WriteTask(habit: Habit) {
             shape = RoundedCornerShape(8.dp)
         ) {
             Text("Claim ${habit.dailyMax} scrn points", fontFamily = Display, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        }
+        if (historyOpen) {
+            WriteHistoryDialog(kind = if (isGratitude) "gratitude" else "journal", onDismiss = { historyOpen = false })
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Past entries: view and edit saved journal or gratitude words
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun WriteHistoryDialog(kind: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var entries by remember { mutableStateOf<List<UserData.WriteEntry>>(emptyList()) }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var editText by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(refresh) {
+        entries = UserData.writes(context).filter { it.kind == kind }.sortedByDescending { it.at }
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            color = Panel,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(2.dp, LineColor),
+            modifier = Modifier.fillMaxWidth().padding(12.dp).heightIn(max = 560.dp)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (kind == "gratitude") "PAST GRATITUDE" else "PAST JOURNAL",
+                        color = Amber,
+                        fontFamily = Display,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onDismiss) { Text("Close", color = Muted) }
+                }
+                Spacer(Modifier.height(6.dp))
+                if (entries.isEmpty()) {
+                    Text("No saved entries yet.", color = Muted, fontSize = 14.sp)
+                } else {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        entries.forEach { entry ->
+                            Surface(
+                                color = PanelRaised,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(2.dp, LineColor),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                            ) {
+                                Column(Modifier.padding(10.dp)) {
+                                    Text("${entry.date}", color = Faint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                    Spacer(Modifier.height(4.dp))
+                                    if (editingId == entry.id) {
+                                        OutlinedTextField(
+                                            value = editText,
+                                            onValueChange = { editText = it },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                                            textStyle = androidx.compose.ui.text.TextStyle(color = Paper, fontSize = 14.sp, lineHeight = 20.sp)
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(
+                                                onClick = {
+                                                    scope.launch {
+                                                        UserData.updateWriting(context, entry.id, editText)
+                                                        editingId = null
+                                                        refresh++
+                                                    }
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = OnAmber)
+                                            ) {
+                                                Text("Save", fontFamily = Display, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                            }
+                                            TextButton(onClick = { editingId = null }) {
+                                                Text("Cancel", color = Muted)
+                                            }
+                                        }
+                                    } else {
+                                        Text(entry.text, color = Paper, fontSize = 13.sp, lineHeight = 19.sp)
+                                        Spacer(Modifier.height(4.dp))
+                                        TextButton(
+                                            onClick = { editingId = entry.id; editText = entry.text },
+                                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                                        ) {
+                                            Text("Edit", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1416,6 +1658,211 @@ private fun GoalRow(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold
                 )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Habit coach (LockItUp): local-only rules. No network, no upload.
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun BrainCard(
+    report: HabitBrain.Report?,
+    onChange: () -> Unit,
+    onHabitsChanged: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val r = report ?: return
+    DuoCard(modifier = Modifier.padding(bottom = 10.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "HABIT COACH · ON THIS PHONE",
+                        color = Muted,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                    Text(
+                        text = "Level ${r.level}",
+                        color = WinGreen,
+                        fontFamily = Display,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 28.sp
+                    )
+                }
+                Tag(r.difficulty.label.uppercase(Locale.US), WinGreen)
+                Spacer(Modifier.width(6.dp))
+                Tag(r.profile.uppercase(Locale.US), Amber)
+            }
+            Spacer(Modifier.height(8.dp))
+            ProgressPill(
+                progress = r.xpIntoLevel.toFloat() / r.xpForNext.coerceAtLeast(1),
+                fill = Amber,
+                height = 14.dp
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = "${r.xpIntoLevel} / ${r.xpForNext} XP to level ${r.level + 1} · XP is separate from scrn points",
+                color = Faint,
+                fontSize = 11.sp
+            )
+
+            if (!r.enabled) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Habit coach is off. Turn it on for daily missions and ideas.",
+                    color = Muted,
+                    fontSize = 13.sp
+                )
+                TextButton(
+                    onClick = { scope.launch { HabitBrain.setEnabled(context, true); onChange() } },
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                ) {
+                    Text("Turn on", color = Amber, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                return@Column
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Text(text = r.insight, color = Paper, fontSize = 13.sp, lineHeight = 18.sp)
+
+            if (r.missions.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "TODAY'S MISSIONS",
+                    color = Muted,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp
+                )
+                Spacer(Modifier.height(4.dp))
+                r.missions.forEach { m ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = m.title,
+                                color = if (m.done) WinGreen else Paper,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(text = m.detail, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                        }
+                        if (m.done) {
+                            Text("Done", color = WinGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        } else {
+                            TextButton(
+                                onClick = { scope.launch { HabitBrain.rejectMission(context, m.id); onChange() } },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text("Not for me", color = Faint, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "THIS WEEK",
+                color = Muted,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(text = r.quest.title, color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = r.quest.detail, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            Spacer(Modifier.height(6.dp))
+            ProgressPill(
+                progress = r.quest.progress.toFloat() / r.quest.target.coerceAtLeast(1),
+                fill = Blue,
+                height = 12.dp
+            )
+
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Good focus window: ${r.focusWindow}" +
+                    (if (r.topHabitTitle.isNotBlank()) " · Top habit lately: ${r.topHabitTitle}" else "") +
+                    (if (r.strongestDay.isNotBlank()) " · Best day: ${r.strongestDay}" else ""),
+                color = Muted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+
+            if (r.badges.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = r.badges.joinToString("  ·  "),
+                    color = Amber,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            if (r.suggestions.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "IDEAS FOR YOU",
+                    color = Muted,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp
+                )
+                r.suggestions.forEach { s ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(text = s.title, color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(text = s.reason, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    HabitBrain.acceptSuggestion(context, s.habitId)
+                                    onHabitsChanged()
+                                    onChange()
+                                }
+                            },
+                            shape = RoundedCornerShape(6.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                        ) {
+                            Text("Add", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        TextButton(
+                            onClick = { scope.launch { HabitBrain.dismissSuggestion(context, s.habitId); onChange() } },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text("No thanks", color = Faint, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Private. Nothing leaves this phone.",
+                    color = Faint,
+                    fontSize = 10.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    onClick = { scope.launch { HabitBrain.resetChoices(context); onChange() } },
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text("Reset", color = Muted, fontSize = 11.sp)
+                }
+                TextButton(
+                    onClick = { scope.launch { HabitBrain.setEnabled(context, false); onChange() } },
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text("Turn off", color = Muted, fontSize = 11.sp)
+                }
             }
         }
     }

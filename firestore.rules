@@ -144,6 +144,11 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Cloud backup (owner only) ----------
+    match /users/{uid}/backup/{backupId} {
+      allow read, write: if isOwner(uid);
+    }
+
     // ---------- Phones (installs) ----------
     // One document per phone that opened the app. A user writes only their own
     // phone's document. The admin can read all of them (overview and who is using).
@@ -215,6 +220,37 @@ service cloud.firestore {
     // ---------- Admin log ----------
     match /adminLogs/{logId} {
       allow read, write: if isAdmin();
+    }
+
+    // ---------- Study groups (shared goal, no rankings) ----------
+    // One group per 6-letter code; members keep one small doc each under their own uid.
+    // Any signed-in user can read the group total; nobody can edit someone else's entry.
+    match /groups/{code} {
+      function validCode() { return code.matches('^[A-Z0-9]{6}$'); }
+      function validGroup() {
+        let d = request.resource.data;
+        return validCode()
+          && d.keys().hasOnly(['goalDays', 'createdAt', 'ownerUid'])
+          && d.goalDays is int && d.goalDays >= 1 && d.goalDays <= 100
+          && d.createdAt is int && d.createdAt > 0
+          && d.ownerUid == request.auth.uid;
+      }
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && validGroup();
+      allow update, delete: if false;
+
+      match /members/{uid} {
+        function validMember() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['name', 'activeDays', 'updatedAt'])
+            && d.name is string && d.name.size() >= 1 && d.name.size() <= 24
+            && d.activeDays is int && d.activeDays >= 0 && d.activeDays <= 7
+            && d.updatedAt is int && d.updatedAt > 0;
+        }
+        allow read: if isSignedIn();
+        allow create, update: if isSignedIn() && uid == request.auth.uid && validMember();
+        allow delete: if isSignedIn() && uid == request.auth.uid;
+      }
     }
 
     match /{document=**} {

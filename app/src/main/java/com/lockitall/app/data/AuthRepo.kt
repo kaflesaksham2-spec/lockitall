@@ -166,6 +166,8 @@ object AuthRepo {
         val app = context.applicationContext
         val user = auth().currentUser ?: return
         try {
+            // Leave any study group first so no name or weekly count is left behind.
+            runCatching { GroupRepo.leaveGroup(context) }
             UserData.deleteUserCloudData(user.uid)
             // Remove this user's own habit requests too.
             val db = FirebaseFirestore.getInstance()

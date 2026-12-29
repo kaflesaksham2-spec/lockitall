@@ -7,6 +7,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
 }
 
 // Signing details live in keystore.properties in the project root.
@@ -33,8 +34,8 @@ android {
         applicationId = "com.lockitall.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.7"
+        versionCode = 9
+        versionName = "1.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "PHOTO_CHECK_URL", "\"$photoCheckUrl\"")
         // Phone ABIs only. Drops the emulator (x86) native libraries and halves the APK size.
@@ -56,7 +57,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Shrink code and resources to cut the APK size. Product rules live in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -108,6 +111,7 @@ dependencies {
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-crashlytics")
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
@@ -119,6 +123,9 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.7.0")
     implementation("androidx.camera:camera-lifecycle:1.7.0")
     implementation("androidx.camera:camera-view:1.7.0")
+
+    // Local JVM unit tests (no phone needed).
+    testImplementation("junit:junit:4.13.2")
 
     // Local test only (not inside the app): runs on a phone or emulator.
     androidTestImplementation(platform("androidx.compose:compose-bom:2025.12.00"))

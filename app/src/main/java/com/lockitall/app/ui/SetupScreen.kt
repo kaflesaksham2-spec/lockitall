@@ -1,6 +1,12 @@
 package com.lockitall.app.ui
 
+import android.content.Context
 import android.content.Intent
+import android.graphics.Color as AndroidColor
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -45,13 +51,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import com.lockitall.app.BuildConfig
 import com.lockitall.app.R
 import com.lockitall.app.data.AuthRepo
 import com.lockitall.app.data.HabitRepo
 import com.lockitall.app.data.SyncManager
 import com.lockitall.app.data.SyncStatus
 import com.lockitall.app.data.UserData
+import com.lockitall.app.loki.LokiCatalog
+import com.lockitall.app.loki.LokiRepo
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.io.File
 
 /**
@@ -106,12 +116,16 @@ fun SetupScreen(
     var profileOk by remember { mutableStateOf(false) }
     var savedName by remember { mutableStateOf("") }
     var savedDob by remember { mutableStateOf("") }
-    var reminderOn by remember { mutableStateOf(false) }
-    var reminderBusy by remember { mutableStateOf(false) }
     var chosenNow by remember { mutableStateOf<List<String>>(emptyList()) }
+    var lokiName by remember { mutableStateOf("") }
+    var lokiExpr by remember { mutableStateOf("happy") }
     var wrappedOpen by remember { mutableStateOf(false) }
     var exportBusy by remember { mutableStateOf(false) }
     var exportMessage by remember { mutableStateOf<String?>(null) }
+    var backupBusy by remember { mutableStateOf(false) }
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+    var restoreBusy by remember { mutableStateOf(false) }
+    var restoreMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         nameInput = UserData.name(context)
@@ -122,8 +136,10 @@ fun SetupScreen(
         dobDay = d
         dobMonth = m
         dobYear = y
-        reminderOn = UserData.reminderTime(context).isNotEmpty()
         chosenNow = UserData.chosenFor(context, currentMonth)
+        val identity = LokiRepo.identity(context, autoRotate = false)
+        lokiName = identity.name
+        lokiExpr = identity.favorite
     }
 
     val currentUser = AuthRepo.currentUser()
@@ -139,9 +155,9 @@ fun SetupScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = null,
-                modifier = Modifier.size(38.dp)
+                painter = painterResource(R.drawable.ic_mascot),
+                contentDescription = "Loki the Lock, the LockItAll mascot",
+                modifier = Modifier.size(48.dp)
             )
             Spacer(Modifier.width(9.dp))
             Text(
@@ -174,7 +190,7 @@ fun SetupScreen(
         Spacer(Modifier.height(16.dp))
 
         if (firstRun) {
-            HorizontalDivider(color = LineColor)
+            HorizontalDivider(color = LineColor, thickness = 2.dp)
             SetupStep(
                 number = "01",
                 title = "Usage access",
@@ -197,10 +213,10 @@ fun SetupScreen(
             )
             SetupStep(
                 number = "03",
-                title = "Notifications (optional)",
+                title = "Notifications",
                 done = hasNotif,
-                status = if (hasNotif) "On" else "Optional",
-                explanation = "Keeps the shield running in the background and shows your reminders.",
+                status = if (hasNotif) "On" else "Needed",
+                explanation = "Required. Keeps the shield running and turns on habit reminders with a deep link to today's focus card.",
                 hint = "Allow notifications, then press Back.",
                 buttonText = "Allow notifications",
                 onClick = onAskNotifications
@@ -214,7 +230,7 @@ fun SetupScreen(
             Spacer(Modifier.height(18.dp))
             Button(
                 onClick = onContinue,
-                enabled = ready,
+                enabled = ready && hasNotif,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(8.dp)
             ) {
@@ -226,10 +242,10 @@ fun SetupScreen(
                     letterSpacing = 0.8.sp
                 )
             }
-            if (!ready) {
+            if (!(ready && hasNotif)) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Finish steps 1 and 2 to continue. Step 3 is optional.",
+                    text = "Finish steps 1, 2 and 3 to continue. Notifications are required.",
                     color = Muted,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
@@ -240,7 +256,7 @@ fun SetupScreen(
 
         // ----- This month's habits -----
         Spacer(Modifier.height(22.dp))
-        HorizontalDivider(color = LineColor)
+        HorizontalDivider(color = LineColor, thickness = 2.dp)
         Spacer(Modifier.height(14.dp))
         SectionTitle("YOUR MONTH")
         val allHabits = HabitRepo.all()
@@ -266,9 +282,10 @@ fun SetupScreen(
             Text("Change this month's habits", color = Amber, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
 
-        // ----- Profile -----
+        // Profile fields are only shown if they are still missing (not asked again after setup).
+        if (savedName.isBlank() || !UserData.validDob(savedDob)) {
         Spacer(Modifier.height(14.dp))
-        HorizontalDivider(color = LineColor)
+        HorizontalDivider(color = LineColor, thickness = 2.dp)
         Spacer(Modifier.height(14.dp))
         SectionTitle("YOUR DETAILS")
         OutlinedTextField(
@@ -332,65 +349,44 @@ fun SetupScreen(
             Text("Save details", fontFamily = Display, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         }
 
-        // ----- Reminders -----
+        }
+
+        // ----- Loki -----
         Spacer(Modifier.height(16.dp))
-        HorizontalDivider(color = LineColor)
+        HorizontalDivider(color = LineColor, thickness = 2.dp)
         Spacer(Modifier.height(14.dp))
-        SectionTitle("REMINDERS")
-        Text(
-            text = "Reminders run every 2 hours, from 8:00 to 22:00, on this phone. They are free and need no server.",
-            color = Muted,
-            fontSize = 13.sp,
-            lineHeight = 18.sp
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(false to "Off", true to "On").forEach { (value, label) ->
-                val on = reminderOn == value
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(38.dp)
-                        .clickable {
-                            if (reminderBusy) return@clickable
-                            reminderBusy = true
-                            reminderOn = value
-                            scope.launch {
-                                UserData.setReminderTime(context, if (value) "08:00" else "")
-                                reminderBusy = false
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Surface(
-                        color = if (on) Amber else PanelRaised,
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, if (on) Amber else LineStrong),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = label,
-                                color = if (on) OnAmber else Paper,
-                                fontFamily = Display,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
+        SectionTitle("LOKI")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painter = painterResource(LokiCatalog.get(lokiExpr).res),
+                contentDescription = lokiName,
+                modifier = Modifier.size(64.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(lokiName.ifBlank { "Loki" }, color = Amber, fontFamily = Display, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Your personal Loki companion. Names rotate on their own, or ask for a new one.", color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = if (reminderOn) "Reminders are on. Next one in 2 hours or less." else "Reminders are off.",
-            color = Faint,
-            fontSize = 11.sp
-        )
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = {
+                scope.launch {
+                    val newIdentity = LokiRepo.changeName(context)
+                    lokiName = newIdentity.name
+                    lokiExpr = newIdentity.favorite
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(44.dp),
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Amber)
+        ) {
+            Text("Ask Loki for a new name", fontFamily = Display, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
 
         // ----- Wrapped -----
         Spacer(Modifier.height(16.dp))
-        HorizontalDivider(color = LineColor)
+        HorizontalDivider(color = LineColor, thickness = 2.dp)
         Spacer(Modifier.height(14.dp))
         SectionTitle("WRAPPED")
         Text(
@@ -414,54 +410,141 @@ fun SetupScreen(
 
         // ----- Your data -----
         Spacer(Modifier.height(16.dp))
-        HorizontalDivider(color = LineColor)
+        HorizontalDivider(color = LineColor, thickness = 2.dp)
         Spacer(Modifier.height(14.dp))
         SectionTitle("YOUR DATA")
         Text(
-            text = "Export everything saved about you as a JSON file.",
+            text = "Export everything saved about you as JSON, CSV or PDF.",
             color = Muted,
             fontSize = 13.sp,
             lineHeight = 18.sp
         )
         Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = {
-                if (exportBusy) return@Button
-                exportBusy = true
-                exportMessage = null
-                scope.launch {
-                    runCatching {
-                        val json = UserData.exportJson(context)
-                        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-                        val file = File(dir, "lockitall-data.json")
-                        file.writeText(json)
-                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "application/json"
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            putExtra(Intent.EXTRA_SUBJECT, "My LockItAll data")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        context.startActivity(Intent.createChooser(send, "Share your LockItAll data"))
-                    }.onFailure { exportMessage = "Could not create the export file." }
-                    exportBusy = false
-                }
-            },
-            enabled = !exportBusy,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            shape = RoundedCornerShape(8.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Paper)
-        ) {
-            Text(if (exportBusy) "Preparing…" else "Export my data", fontFamily = Display, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    if (exportBusy) return@Button
+                    exportBusy = true
+                    exportMessage = null
+                    scope.launch {
+                        runCatching {
+                            val json = UserData.exportJson(context)
+                            val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+                            val file = File(dir, "lockitall-data.json")
+                            file.writeText(json)
+                            shareExport(context, file, "application/json", "My LockItAll data")
+                        }.onFailure { exportMessage = "Could not create the JSON file." }
+                        exportBusy = false
+                    }
+                },
+                enabled = !exportBusy,
+                modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Paper)
+            ) { Text("JSON", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            Button(
+                onClick = {
+                    if (exportBusy) return@Button
+                    exportBusy = true
+                    exportMessage = null
+                    scope.launch {
+                        runCatching {
+                            val csv = UserData.exportCsv(context)
+                            val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+                            val file = File(dir, "lockitall-data.csv")
+                            file.writeText(csv)
+                            shareExport(context, file, "text/csv", "My LockItAll data (CSV)")
+                        }.onFailure { exportMessage = "Could not create the CSV file." }
+                        exportBusy = false
+                    }
+                },
+                enabled = !exportBusy,
+                modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Paper)
+            ) { Text("CSV", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            Button(
+                onClick = {
+                    if (exportBusy) return@Button
+                    exportBusy = true
+                    exportMessage = null
+                    scope.launch {
+                        runCatching {
+                            val json = UserData.exportJson(context)
+                            writePdfExport(context, json)
+                        }.onFailure { exportMessage = "Could not create the PDF file." }
+                        exportBusy = false
+                    }
+                },
+                enabled = !exportBusy,
+                modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Paper)
+            ) { Text("PDF", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         }
+        if (exportBusy) Spacer(Modifier.height(4.dp))
         exportMessage?.let {
             Spacer(Modifier.height(6.dp))
             Text(it, color = Vermilion, fontSize = 13.sp)
         }
 
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "Cloud backup (your account). Restore puts the backup back into this phone's data.",
+            color = Muted,
+            fontSize = 13.sp,
+            lineHeight = 18.sp
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    if (backupBusy) return@Button
+                    backupBusy = true
+                    backupMessage = null
+                    scope.launch {
+                        backupMessage = UserData.backupToCloud(context)
+                            ?: "Backed up to your account."
+                        backupBusy = false
+                    }
+                },
+                enabled = !backupBusy,
+                modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Paper)
+            ) {
+                Text(if (backupBusy) "Backing up…" else "Back up now", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Button(
+                onClick = {
+                    if (restoreBusy) return@Button
+                    restoreBusy = true
+                    restoreMessage = null
+                    scope.launch {
+                        restoreMessage = UserData.restoreCloudBackup(context)
+                        restoreBusy = false
+                    }
+                },
+                enabled = !restoreBusy,
+                modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Paper)
+            ) {
+                Text(if (restoreBusy) "Restoring…" else "Restore from cloud", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        backupMessage?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, color = if (it.startsWith("Backed")) WinGreen else Vermilion, fontSize = 13.sp)
+        }
+        restoreMessage?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, color = if (it.startsWith("Restored")) WinGreen else Vermilion, fontSize = 13.sp)
+        }
+
         // ----- Account -----
         Spacer(Modifier.height(22.dp))
-        HorizontalDivider(color = LineColor)
+        HorizontalDivider(color = LineColor, thickness = 2.dp)
         Spacer(Modifier.height(14.dp))
 
         SectionTitle("ACCOUNT")
@@ -526,12 +609,12 @@ fun SetupScreen(
             Surface(
                 color = Panel,
                 shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, LineColor),
+                border = BorderStroke(2.dp, LineColor),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(12.dp)) {
                     Text(
-                        text = "Delete your account and all saved data (scrn points, screen time, block list, goals, profile, chosen habits, journal and gratitude words, habit history, usage events and Wrapped)? This cannot be undone.",
+                        text = "Delete your account and all saved data (local data, cloud data, cloud backup, scrn points, screen time, block list, goals, profile, chosen habits, journal and gratitude words, habit history and Wrapped)? This cannot be undone.",
                         color = Paper,
                         fontSize = 13.sp,
                         lineHeight = 18.sp
@@ -579,7 +662,7 @@ fun SetupScreen(
         // ----- Phone permissions and app info (About page) -----
         if (!firstRun) {
             Spacer(Modifier.height(22.dp))
-            HorizontalDivider(color = LineColor)
+            HorizontalDivider(color = LineColor, thickness = 2.dp)
             Spacer(Modifier.height(14.dp))
             SectionTitle("PHONE PERMISSIONS")
             Spacer(Modifier.height(6.dp))
@@ -605,10 +688,10 @@ fun SetupScreen(
             )
             SetupStep(
                 number = "03",
-                title = "Notifications (optional)",
+                title = "Notifications",
                 done = hasNotif,
-                status = if (hasNotif) "On" else "Optional",
-                explanation = "Keeps the shield running in the background and shows your reminders.",
+                status = if (hasNotif) "On" else "Needed",
+                explanation = "Required. Keeps the shield running and turns on habit reminders with a deep link to today's focus card.",
                 hint = "Allow notifications, then press Back.",
                 buttonText = "Allow notifications",
                 onClick = onAskNotifications
@@ -627,6 +710,56 @@ fun SetupScreen(
             Text(PRIVACY_TEXT, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(4.dp))
             PolicyLinks()
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Deleting your account removes local data, cloud data, cloud backup and the account itself.",
+                color = Faint,
+                fontSize = 12.sp,
+                lineHeight = 17.sp
+            )
+
+            Spacer(Modifier.height(16.dp))
+            SectionTitle("SHARE & FEEDBACK")
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "Try LockItAll")
+                            putExtra(Intent.EXTRA_TEXT, "Try LockItAll: earn screen time with real habits. https://lockitall.web.app")
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(send, "Invite a friend")) }
+                    },
+                    modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Amber)
+                ) { Text("Invite a friend", fontFamily = Display, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+                Button(
+                    onClick = {
+                        val mail = Intent(Intent.ACTION_SENDTO).apply {
+                            data = Uri.parse("mailto:${UserData.ADMIN_EMAIL}")
+                            putExtra(Intent.EXTRA_SUBJECT, "LockItAll feedback")
+                            putExtra(Intent.EXTRA_TEXT, "Hi, here is my feedback about LockItAll:\n\n")
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(mail, "Send feedback")) }
+                            .onFailure { accountMessage = "No email app found. Send feedback to ${UserData.ADMIN_EMAIL}." }
+                    },
+                    modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Amber)
+                ) { Text("Send feedback", fontFamily = Display, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            SectionTitle("WHAT'S NEW IN ${BuildConfig.VERSION_NAME}")
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = CHANGELOG_TEXT,
+                color = Muted,
+                fontSize = 13.sp,
+                lineHeight = 19.sp
+            )
 
             Spacer(Modifier.height(16.dp))
             Button(
@@ -752,7 +885,7 @@ private fun SetupStep(
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (title.startsWith("Notifications")) "On (optional)" else "Done",
+                        text = if (title.startsWith("Notifications")) "On" else "Done",
                         color = WinGreen,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
@@ -761,5 +894,98 @@ private fun SetupStep(
             }
         }
     }
-    HorizontalDivider(color = LineColor)
+    HorizontalDivider(color = LineColor, thickness = 2.dp)
+}
+
+private const val CHANGELOG_TEXT =
+    "v1.8 (this update)\n" +
+    "• Wrapped is now a full-screen story with more stats.\n" +
+    "• App names and late-night use stay on this phone only.\n" +
+    "• Restore from cloud now puts the backup back into the app.\n" +
+    "• Reminders are always on and deep-link to today's focus card.\n" +
+    "• Two streak recovery nudges each day.\n" +
+    "• Photo check has a Try again button.\n" +
+    "• Export data as JSON, CSV or PDF.\n" +
+    "• Home screen widget with Loki the Lock.\n" +
+    "• Loki now has six moods and smarter, escalating reminders.\n" +
+    "• Reminder tones adapt to what you tap, on your phone only.\n" +
+    "• Easier onboarding, invite link and feedback button.\n" +
+    "• Starter packs give one streak freeze.\n" +
+    "• Name and date of birth are not asked again in About.\n" +
+    "• Admin sees points, streaks and habit totals, not tab history."
+
+private fun shareExport(context: Context, file: File, mime: String, subject: String) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = mime
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, subject))
+}
+
+private fun writePdfExport(context: Context, json: String) {
+    val root = runCatching { JSONObject(json) }.getOrNull()
+    val lines = ArrayList<String>()
+    lines.add("LockItAll data export")
+    lines.add("Exported: ${root?.optString("exportedAt").orEmpty()}")
+    val profile = root?.optJSONObject("profile")
+    lines.add("Name: ${profile?.optString("name").orEmpty()}")
+    lines.add("Date of birth: ${profile?.optString("dob").orEmpty()}")
+    lines.add("Scrn points: ${root?.optInt("tokens") ?: 0}")
+    lines.add("Screen minutes: ${root?.optInt("screenMinutes") ?: 0}")
+    lines.add("Active days: ${root?.optJSONArray("doneDays")?.length() ?: 0}")
+    lines.add("")
+    lines.add("HABIT LOG")
+    val log = root?.optJSONArray("habitLog")
+    if (log != null) {
+        for (i in 0 until log.length()) {
+            val o = log.optJSONObject(i) ?: continue
+            lines.add("${o.optString("date")}  ${o.optString("habitId")}  +${o.optInt("points")} scrn points")
+        }
+    }
+    lines.add("")
+    lines.add("JOURNAL AND GRATITUDE")
+    val ws = root?.optJSONArray("writes")
+    if (ws != null) {
+        for (i in 0 until ws.length()) {
+            val o = ws.optJSONObject(i) ?: continue
+            lines.add("${o.optString("date")}  ${o.optString("kind")}  ${o.optString("text")}")
+        }
+    }
+
+    val pdf = PdfDocument()
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.BLACK
+        textSize = 11f
+        typeface = Typeface.MONOSPACE
+    }
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.BLACK
+        textSize = 18f
+        typeface = Typeface.DEFAULT_BOLD
+    }
+    var pageNumber = 1
+    var page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+    var y = 40f
+    page.canvas.drawText(lines.firstOrNull() ?: "LockItAll data export", 36f, y, titlePaint)
+    y += 28f
+    for (line in lines.drop(1)) {
+        if (y > 790f) {
+            pdf.finishPage(page)
+            pageNumber++
+            page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+            y = 40f
+        }
+        val clipped = if (line.length > 96) line.take(96) else line
+        page.canvas.drawText(clipped, 36f, y, paint)
+        y += 15f
+    }
+    pdf.finishPage(page)
+    val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+    val file = File(dir, "lockitall-data.pdf")
+    file.outputStream().use { pdf.writeTo(it) }
+    pdf.close()
+    shareExport(context, file, "application/pdf", "My LockItAll data (PDF)")
 }

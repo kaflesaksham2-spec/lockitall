@@ -75,12 +75,20 @@ fun BlockListScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(18.dp))
         Text(
+            text = "BLOCK LIST",
+            color = Muted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
             text = "Choose apps to lock",
             color = Paper,
             fontFamily = Display,
-            fontSize = 27.sp,
+            fontSize = 29.sp,
             fontWeight = FontWeight.Bold,
-            lineHeight = 28.sp
+            lineHeight = 30.sp
         )
         Spacer(Modifier.height(4.dp))
         Text(
@@ -92,29 +100,30 @@ fun BlockListScreen(
         if (!protectionReady) {
             Spacer(Modifier.height(12.dp))
             Surface(
-                color = Panel,
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, Vermilion.copy(alpha = 0.6f)),
+                color = VermilionWash,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(2.dp, Vermilion.copy(alpha = 0.55f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Protection is off. Usage access and Display over other apps must be on.",
                         color = Paper,
                         fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
                         lineHeight = 18.sp,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = onFixPermissions) {
                         Text(
                             text = "Fix",
-                            color = Amber,
+                            color = Vermilion,
                             fontFamily = Display,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp
                         )
                     }
                 }
@@ -128,13 +137,13 @@ fun BlockListScreen(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             placeholder = { Text("Search apps", color = Muted) },
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Paper,
                 unfocusedTextColor = Paper,
-                cursorColor = Amber,
-                focusedBorderColor = Amber,
-                unfocusedBorderColor = LineStrong,
+                cursorColor = Blue,
+                focusedBorderColor = Blue,
+                unfocusedBorderColor = LineColor,
                 focusedContainerColor = Panel,
                 unfocusedContainerColor = Panel,
                 focusedPlaceholderColor = Muted,
@@ -191,7 +200,7 @@ fun BlockListScreen(
                             checked = app.packageName in blocked,
                             onToggle = onToggle
                         )
-                        HorizontalDivider(color = LineColor)
+                        HorizontalDivider(color = LineColor, thickness = 2.dp)
                     }
                 }
             }
@@ -213,15 +222,16 @@ private fun AppRow(app: AppEntry, checked: Boolean, onToggle: (String, Boolean) 
     ) {
         Box(
             Modifier
-                .width(3.dp)
-                .height(26.dp)
+                .width(5.dp)
+                .height(28.dp)
+                .clip(RoundedCornerShape(50))
                 .background(if (checked) Amber else Color.Transparent)
         )
         Spacer(Modifier.width(11.dp))
         Image(
             bitmap = app.icon,
             contentDescription = null,
-            modifier = Modifier.size(38.dp).clip(RoundedCornerShape(8.dp))
+            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(16.dp))
         )
         Spacer(Modifier.width(12.dp))
         Text(
@@ -240,9 +250,9 @@ private fun AppRow(app: AppEntry, checked: Boolean, onToggle: (String, Boolean) 
                 checkedThumbColor = OnAmber,
                 checkedTrackColor = Amber,
                 checkedBorderColor = Amber,
-                uncheckedThumbColor = Muted,
-                uncheckedTrackColor = PanelRaised,
-                uncheckedBorderColor = LineStrong
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = LineColor,
+                uncheckedBorderColor = LineColor
             )
         )
     }

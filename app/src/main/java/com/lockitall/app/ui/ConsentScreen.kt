@@ -50,9 +50,9 @@ fun ConsentScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = null,
-                modifier = Modifier.size(38.dp)
+                painter = painterResource(R.drawable.ic_mascot_happy),
+                contentDescription = "Loki the Lock, the LockItAll mascot",
+                modifier = Modifier.size(44.dp)
             )
             Spacer(Modifier.width(9.dp))
             Text(
@@ -84,13 +84,14 @@ fun ConsentScreen(
         ConsentItem("Account", "Your email, name and date of birth.")
         ConsentItem("Progress", "Your scrn points, screen time, block list, 13+ setting, goals and the habits you pick each month.")
         ConsentItem("Words", "Your journal and gratitude words, saved to your account.")
-        ConsentItem("Activity", "Your habit history and usage events, like which parts you use most. The admin can see what you use most.")
-        ConsentItem("Wrapped", "Weekly, monthly and yearly summaries built from your saved habit data.")
-        ConsentItem("Reminder", "Reminders every 2 hours, if you turn them on. They run on this phone.")
-        ConsentItem("Phone", "Your phone model, Android version, app version and last open time, so the admin can count installs.")
+        ConsentItem("Activity", "Your habit history, goals and onboarding times. The admin can see habit totals, points and streaks, but not your tab history or app-open counts.")
+        ConsentItem("Wrapped", "Weekly, monthly and yearly stories built from your saved habit data. App names and late-night use stay on this phone and are never uploaded.")
+        ConsentItem("Reminder", "Reminders every 2 hours from 8:00 to 22:00, plus two streak nudges a day. Loki picks the wording and tone on this phone only. Reminders stay on while you are signed in.")
+        ConsentItem("Phone", "Your phone model, Android version, app version and last open time, so the admin can count installs and active phones.")
+        ConsentItem("Crash reports", "Crash data helps fix bugs. It is collected only after you agree.")
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Who can see it: only you and the app's admin (kaflesaksham2@gmail.com). That is the only admin account. The admin cannot read your journal and gratitude words. Proof photos are sent to Groq's API for the AI check and are not kept. No ads. You can export or delete all your data on the About page.",
+            text = "Who can see it: only you and the app's admin (kaflesaksham2@gmail.com). That is the only admin account. The admin cannot read your journal and gratitude words, tab history or app opens. Proof photos are sent to Groq's API for the AI check and are not kept. No ads. You can export or delete all your data on the About page. Deleting your account removes local data, cloud data, backup and the account.",
             color = Muted,
             fontSize = 13.sp,
             lineHeight = 19.sp

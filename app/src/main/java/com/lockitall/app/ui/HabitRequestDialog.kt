@@ -60,8 +60,8 @@ fun HabitRequestDialog(onDismiss: () -> Unit) {
     ) {
         Surface(
             color = Panel,
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, LineColor),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(2.dp, LineColor),
             modifier = Modifier.fillMaxWidth().padding(12.dp).heightIn(max = 640.dp)
         ) {
             Column(
@@ -140,7 +140,7 @@ fun HabitRequestDialog(onDismiss: () -> Unit) {
                 }
                 if (mine.isNotEmpty()) {
                     Spacer(Modifier.height(14.dp))
-                    HorizontalDivider(color = LineColor)
+                    HorizontalDivider(color = LineColor, thickness = 2.dp)
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = "YOUR REQUESTS",

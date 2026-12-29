@@ -10,6 +10,8 @@ Free Android screen-time blocker. Lock chosen apps, then earn scrn points with r
 - Website: https://lockitall.web.app (Firebase Hosting, Spark plan). The site has no accounts.
 - GitHub: https://github.com/kaflesaksham2-spec/lockitall
 
+> **Development state (2026-12-29, unreleased):** the working tree holds v1.8 work (light Duolingo-style app theme, LockItUp habit brain, home-screen widget) that is not published yet; the site and `public/latest.json` still serve v1.7. The photo-check Worker now fails over Gemini -> Groq -> Cerebras -> OpenRouter (local code, not deployed; keys are Worker secrets). Company records are in `COMPANY/` (start at `COMPANY/README.md`).
+
 ## Folder map
 
 | Path | What it is |

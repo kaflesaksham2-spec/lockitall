@@ -1,0 +1,31 @@
+:root { --bg:#0b0b0b; --panel:#161616; --line:#2a2a2a; --amber:#f5a623; --paper:#e8e8e8; --muted:#888; --err:#e05a4f; --ok:#4caf50; }
+* { box-sizing: border-box; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--paper); margin: 0; padding: 24px; line-height: 1.4; }
+.wrap { max-width: 1100px; margin: 0 auto; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+h1 { color: var(--amber); margin: 0; font-size: 28px; letter-spacing: 0.5px; }
+h2 { color: var(--amber); margin: 0 0 12px; font-size: 16px; letter-spacing: 1px; text-transform: uppercase; }
+.muted { color: var(--muted); }
+.err { color: var(--err); }
+.ok { color: var(--ok); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin: 12px 0; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+.signin { max-width: 420px; margin: 40px auto; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.stat { font-size: 34px; font-weight: 700; color: var(--amber); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+input { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #111; color: var(--paper); width: 100%; font-size: 14px; }
+input:focus { outline: 1px solid var(--amber); border-color: var(--amber); }
+button { background: var(--amber); color: #000; border: 0; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; transition: transform 0.05s ease, opacity 0.15s; }
+button:hover { opacity: 0.9; }
+button:active { transform: translateY(1px); }
+button.ghost { background: transparent; color: var(--amber); border: 1px solid var(--amber); }
+button.danger { background: transparent; color: var(--err); border: 1px solid var(--err); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+th { color: var(--amber); font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; }
+tbody tr:hover { background: rgba(245,166,35,0.06); }
+tbody tr:last-child td { border-bottom: none; }
+.tablewrap { overflow-x: auto; border-radius: 8px; }
+.hidden { display: none; }
+.footer { margin-top: 24px; font-size: 12px; color: var(--muted); text-align: center; }
+.full { width: 100%; margin-bottom: 10px; }

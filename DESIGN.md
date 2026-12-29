@@ -107,6 +107,8 @@ The interface is built with flat panels, 1 px hairline borders, and generous spa
 
 Both the Android app and the website use the same tokens. Keep them in sync.
 
+> **Theme note (2026-12-29):** the tokens in this document still describe the website, which keeps the dark arcade look. The Android app in the uncommitted v1.8 work uses a light Duolingo-style theme instead (white surfaces, green #58CC02 buttons with a #58A700 lip, blue #1CB0F6 active tab, orange #FF9600 streak, 2 dp borders, 16 dp corners). See `app/src/main/java/com/lockitall/app/ui/Theme.kt` for the current app tokens. This document needs a refresh for the app section.
+
 ## 2. Color Palette & Roles
 
 | Token | Hex | Role |

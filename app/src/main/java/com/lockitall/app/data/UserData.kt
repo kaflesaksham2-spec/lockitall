@@ -5,8 +5,13 @@ import android.os.Build
 import androidx.datastore.preferences.core.edit
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
+import com.lockitall.app.loki.LokiEvent
+import com.lockitall.app.loki.LokiReactor
+import com.lockitall.app.service.ReminderBrain
+import com.lockitall.app.service.LokiNotificationScheduler
 import com.lockitall.app.service.ReminderScheduler
 import com.lockitall.app.util.await
+import com.lockitall.app.widget.LockWidget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.first
@@ -114,6 +119,63 @@ object UserData {
         context.dataStore.edit { it[Keys.BDAY_ACK_YEAR] = LocalDate.now().year.toString() }
     }
 
+    // ---------- Onboarding details ----------
+
+    suspend fun goal(context: Context): String =
+        context.dataStore.data.first()[Keys.GOAL] ?: ""
+
+    suspend fun wakeTime(context: Context): String =
+        context.dataStore.data.first()[Keys.WAKE_TIME] ?: "08:00"
+
+    suspend fun sleepTime(context: Context): String =
+        context.dataStore.data.first()[Keys.SLEEP_TIME] ?: "22:00"
+
+    suspend fun setOnboarding(context: Context, goal: String, wake: String, sleep: String) {
+        context.dataStore.edit {
+            it[Keys.GOAL] = goal.trim().take(40)
+            it[Keys.WAKE_TIME] = wake.take(5)
+            it[Keys.SLEEP_TIME] = sleep.take(5)
+        }
+        recordEvent(context, "onboarding_saved", goal.take(40))
+    }
+
+    // ---------- Local Wrapped counters (never uploaded) ----------
+
+    suspend fun noteAppOpen(context: Context) {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY).toString()
+        runCatching {
+            context.dataStore.edit { p ->
+                p[Keys.APP_OPENS] = (p[Keys.APP_OPENS] ?: 0) + 1
+                val hours = runCatching { JSONObject(p[Keys.APP_OPEN_HOURS] ?: "{}") }.getOrDefault(JSONObject())
+                hours.put(hour, hours.optInt(hour) + 1)
+                p[Keys.APP_OPEN_HOURS] = hours.toString()
+            }
+        }
+    }
+
+    suspend fun noteReminderTap(context: Context) {
+        runCatching {
+            context.dataStore.edit { p ->
+                ReminderBrain.recordTap(p)
+            }
+        }
+        LockWidget.updateAll(context)
+    }
+
+    /** Adds one streak freeze token for a starter pack, once per pack, up to 2 tokens. */
+    suspend fun grantStarterFreeze(context: Context, pack: String) {
+        val clean = pack.trim().take(24)
+        if (clean.isEmpty()) return
+        val prefs = context.dataStore.data.first()
+        val awarded = prefs[Keys.STARTER_PACKS_AWARDED] ?: emptySet()
+        if (clean in awarded) return
+        val freezes = prefs[Keys.STREAK_FREEZES] ?: 0
+        context.dataStore.edit { p ->
+            p[Keys.STARTER_PACKS_AWARDED] = awarded + clean
+            if (freezes < 2) p[Keys.STREAK_FREEZES] = freezes + 1
+        }
+    }
+
     // ---------- Consent ----------
 
     suspend fun consentAt(context: Context): Long =
@@ -182,7 +244,7 @@ object UserData {
         // "08:00" = reminders on (every 2 hours, 8:00 to 22:00); empty = off.
         val v = if (time.isNotEmpty()) "08:00" else ""
         context.dataStore.edit { it[Keys.REMINDER_TIME] = v }
-        if (v.isEmpty()) ReminderScheduler.cancel(context) else ReminderScheduler.schedule(context, v)
+        if (v.isEmpty()) LokiNotificationScheduler.cancel(context) else LokiNotificationScheduler.scheduleNext(context)
         recordEvent(context, if (v.isEmpty()) "reminder_off" else "reminder_set", v)
         SyncManager.nudge()
     }
@@ -238,9 +300,14 @@ object UserData {
                 val days = (p[Keys.DONE_DAYS] ?: emptySet()).filter { it.length == 10 && it >= cutoff }.toMutableSet()
                 days.add(day)
                 p[Keys.DONE_DAYS] = days
+                p[Keys.REMINDER_IGNORED] = 0
             }
         }
+        LockWidget.updateAll(context)
         recordEvent(context, "habit_done", "$habitId +$points")
+        runCatching { LokiReactor.react(context, LokiEvent.HABIT_DONE) }
+        runCatching { LokiReactor.maybeStreakMilestone(context) }
+        runCatching { com.lockitall.app.service.LokiNotificationScheduler.scheduleNext(context) }
     }
 
     /** Saves journal or gratitude words with the account. */
@@ -267,9 +334,38 @@ object UserData {
                 val days = (p[Keys.DONE_DAYS] ?: emptySet()).filter { it.length == 10 && it >= cutoff }.toMutableSet()
                 days.add(day)
                 p[Keys.DONE_DAYS] = days
+                p[Keys.REMINDER_IGNORED] = 0
             }
         }
+        LockWidget.updateAll(context)
         recordEvent(context, if (k == "gratitude") "gratitude_saved" else "journal_saved", "chars=${clean.length}")
+        SyncManager.nudge()
+    }
+
+    /** Updates the text of a saved journal or gratitude entry. Marks it for re-sync. */
+    suspend fun updateWriting(context: Context, id: String, newText: String) {
+        val clean = newText.trim().take(5000)
+        if (clean.isEmpty()) return
+        runCatching {
+            context.dataStore.edit { p ->
+                val set = (p[Keys.WRITE_ENTRIES] ?: emptySet()).toMutableSet()
+                val updated = mutableSetOf<String>()
+                var found = false
+                for (raw in set) {
+                    val o = runCatching { JSONObject(raw) }.getOrNull()
+                    if (o != null && o.optString("id") == id) {
+                        o.put("text", clean)
+                        o.put("synced", false)
+                        updated.add(o.toString())
+                        found = true
+                    } else {
+                        updated.add(raw)
+                    }
+                }
+                if (found) p[Keys.WRITE_ENTRIES] = updated
+            }
+        }
+        recordEvent(context, "writing_edited", "id=$id chars=${clean.length}")
         SyncManager.nudge()
     }
 
@@ -316,15 +412,23 @@ object UserData {
             .take(max).toSet()
     }
 
-    /** Returns current streak and best streak in days. */
-    fun streak(doneDays: Set<String>, now: LocalDate = LocalDate.now()): Pair<Int, Int> {
+    /** Returns current streak and best streak in days. Up to [freezes] single-day gaps are forgiven. */
+    fun streak(doneDays: Set<String>, freezes: Int = 0, now: LocalDate = LocalDate.now()): Pair<Int, Int> {
         val days = doneDays.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.toSortedSet()
         if (days.isEmpty()) return 0 to 0
         var current = 0
         var d = if (now in days) now else now.minusDays(1)
-        while (d in days) {
-            current++
-            d = d.minusDays(1)
+        var used = 0
+        while (true) {
+            if (d in days) {
+                current++
+                d = d.minusDays(1)
+            } else if (used < freezes && used < 1) {
+                used++
+                d = d.minusDays(1)
+            } else {
+                break
+            }
         }
         var best = 0
         var run = 0
@@ -335,6 +439,24 @@ object UserData {
             prev = day
         }
         return current to best
+    }
+
+    suspend fun streakFreezes(context: Context): Int =
+        context.dataStore.data.first()[Keys.STREAK_FREEZES] ?: 0
+
+    suspend fun maybeAwardStreakFreeze(context: Context, doneDays: Set<String>) {
+        val prefs = context.dataStore.data.first()
+        val freezes = prefs[Keys.STREAK_FREEZES] ?: 0
+        if (freezes >= 2) return
+        val level = prefs[Keys.STREAK_FREEZE_AWARD_LEVEL] ?: 0
+        val current = streak(doneDays).first
+        val newLevel = current / 7
+        if (newLevel > level) {
+            context.dataStore.edit {
+                it[Keys.STREAK_FREEZES] = (it[Keys.STREAK_FREEZES] ?: 0) + 1
+                it[Keys.STREAK_FREEZE_AWARD_LEVEL] = newLevel
+            }
+        }
     }
 
     // ---------- Wrapped ----------
@@ -366,7 +488,10 @@ object UserData {
         val bestStreak: Int,
         val journalCount: Int,
         val gratitudeCount: Int,
-        val words: Int
+        val words: Int,
+        val missedDays: Int = 0,
+        val bestDay: String = "",
+        val bestDayPoints: Int = 0
     )
 
     suspend fun wrapped(context: Context, year: Int): WrappedSummary =
@@ -380,6 +505,11 @@ object UserData {
         val days = logs.map { it.date }.toSet()
         val (_, best) = streak(days)
         val words = ws.sumOf { w -> w.text.trim().split(Regex("\\s+")).count { it.isNotBlank() } }
+        val totalDays = runCatching {
+            java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(from), LocalDate.parse(to)).toInt() + 1
+        }.getOrDefault(days.size)
+        val dayPoints = logs.groupBy { it.date }.mapValues { e -> e.value.sumOf { it.points } }
+        val bestDayEntry = dayPoints.maxByOrNull { it.value }
         return WrappedSummary(
             year = year,
             habitPoints = logs.sumOf { it.points },
@@ -390,7 +520,10 @@ object UserData {
             bestStreak = best,
             journalCount = ws.count { it.kind == "journal" },
             gratitudeCount = ws.count { it.kind == "gratitude" },
-            words = words
+            words = words,
+            missedDays = (totalDays - days.size).coerceAtLeast(0),
+            bestDay = bestDayEntry?.key ?: "",
+            bestDayPoints = bestDayEntry?.value ?: 0
         )
     }
 
@@ -629,13 +762,26 @@ object UserData {
         root.put("exportedAt", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US).format(Date()))
         root.put("account", AuthRepo.currentUser()?.email ?: "")
         root.put("profile", JSONObject().put("name", prefs[Keys.NAME] ?: "").put("dob", prefs[Keys.DOB] ?: ""))
+        root.put("onboarding", JSONObject()
+            .put("goal", prefs[Keys.GOAL] ?: "")
+            .put("wake", prefs[Keys.WAKE_TIME] ?: "")
+            .put("sleep", prefs[Keys.SLEEP_TIME] ?: ""))
         root.put("tokens", MinutesRepo.tokens.value)
         root.put("screenMinutes", MinutesRepo.screenMinutes.value)
+        root.put("age13", prefs[Keys.AGE_13] ?: false)
         root.put("blockedApps", JSONArray((prefs[Keys.BLOCKED] ?: emptySet()).sorted()))
         root.put("consentAt", prefs[Keys.CONSENT_AT] ?: 0L)
         root.put("reminderTime", prefs[Keys.REMINDER_TIME] ?: "")
         root.put("monthHabits", JSONObject(monthHabitsJson(monthHabits(context))))
         root.put("doneDays", JSONArray((prefs[Keys.DONE_DAYS] ?: emptySet()).sorted()))
+        val habitDays = JSONObject()
+        prefs.asMap().entries.forEach { (key, value) ->
+            val name = key.name
+            if (name.startsWith("habit_last_") && value is String) {
+                habitDays.put(name.removePrefix("habit_last_"), value)
+            }
+        }
+        root.put("habitDays", habitDays)
 
         val log = JSONArray()
         habitLog(context).forEach {
@@ -677,11 +823,143 @@ object UserData {
         return root.toString(2)
     }
 
+    /** Uploads a full JSON backup of this user's data to their account. Returns an error text or null. */
+    suspend fun backupToCloud(context: Context): String? {
+        val uid = AuthRepo.currentUser()?.uid ?: return "Sign in first."
+        return try {
+            val json = exportJson(context)
+            withTimeout(TIMEOUT_MS * 4) {
+                FirebaseFirestore.getInstance().collection("users").document(uid)
+                    .collection("backup").document("data")
+                    .set(mapOf("json" to json, "at" to System.currentTimeMillis())).await()
+            }
+            recordEvent(context, "cloud_backup")
+            null
+        } catch (_: Exception) {
+            "Could not back up. Check your internet and try again."
+        }
+    }
+
+    /** Downloads the cloud backup JSON. Returns it, or null if none or on error. */
+    suspend fun cloudBackupJson(context: Context): String? {
+        val uid = AuthRepo.currentUser()?.uid ?: return null
+        return try {
+            withTimeout(TIMEOUT_MS * 4) {
+                FirebaseFirestore.getInstance().collection("users").document(uid)
+                    .collection("backup").document("data").get().await()
+                    .getString("json")
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Restores the latest cloud backup into this phone's local data. */
+    suspend fun restoreCloudBackup(context: Context): String? {
+        val json = cloudBackupJson(context) ?: return "No cloud backup found."
+        return try {
+            val root = JSONObject(json)
+            val profile = root.optJSONObject("profile")
+            val onboarding = root.optJSONObject("onboarding")
+            val months = parseMonthHabits(root.optJSONObject("monthHabits")?.toString())
+            val blocked = root.optJSONArray("blockedApps")?.let { arr ->
+                (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { it.isNotBlank() } }.toSet()
+            } ?: emptySet()
+            val done = root.optJSONArray("doneDays")?.let { arr ->
+                (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { dateRegex.matches(it) } }.toSet()
+            } ?: emptySet()
+            val log = root.optJSONArray("habitLog")?.let { arr ->
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val habitId = o.optString("habitId")
+                    if (!isValidId(habitId)) return@mapNotNull null
+                    JSONObject()
+                        .put("id", UUID.randomUUID().toString())
+                        .put("habitId", habitId)
+                        .put("date", o.optString("date").take(10))
+                        .put("points", o.optInt("points").coerceAtLeast(0))
+                        .put("at", o.optLong("at"))
+                        .put("synced", false)
+                        .toString()
+                }.toSet()
+            } ?: emptySet()
+            val writes = root.optJSONArray("writes")?.let { arr ->
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val kind = if (o.optString("kind") == "gratitude") "gratitude" else "journal"
+                    JSONObject()
+                        .put("id", UUID.randomUUID().toString())
+                        .put("kind", kind)
+                        .put("text", o.optString("text").take(5000))
+                        .put("date", o.optString("date").take(10))
+                        .put("at", o.optLong("at"))
+                        .put("synced", false)
+                        .toString()
+                }.toSet()
+            } ?: emptySet()
+            val habitDays = root.optJSONObject("habitDays")
+            context.dataStore.edit { p ->
+                profile?.let {
+                    p[Keys.NAME] = it.optString("name").take(40)
+                    val dob = it.optString("dob").take(10)
+                    if (validDob(dob)) p[Keys.DOB] = dob
+                }
+                onboarding?.let {
+                    p[Keys.GOAL] = it.optString("goal").take(40)
+                    p[Keys.WAKE_TIME] = it.optString("wake").take(5)
+                    p[Keys.SLEEP_TIME] = it.optString("sleep").take(5)
+                }
+                val age13 = root.optBoolean("age13", p[Keys.AGE_13] ?: false)
+                p[Keys.AGE_13] = age13
+                p[Keys.BLOCKED] = blocked
+                p[Keys.CONSENT_AT] = root.optLong("consentAt", p[Keys.CONSENT_AT] ?: System.currentTimeMillis())
+                p[Keys.REMINDER_TIME] = "08:00"
+                p[Keys.REMINDER_IGNORED] = 0
+                p[Keys.MONTH_HABITS] = monthHabitsJson(months)
+                p[Keys.DONE_DAYS] = done
+                p[Keys.HABIT_LOG] = log
+                p[Keys.WRITE_ENTRIES] = writes
+                if (habitDays != null) {
+                    val existing = p.asMap().keys.map { it.name }.filter { it.startsWith("habit_last_") }
+                    existing.forEach { name -> p.remove(androidx.datastore.preferences.core.stringPreferencesKey(name)) }
+                    habitDays.keys().forEach { id ->
+                        if (isValidId(id)) p[Keys.habitLast(id)] = habitDays.optString(id).take(10)
+                    }
+                }
+            }
+            MinutesRepo.setTokens(root.optInt("tokens", MinutesRepo.tokens.value).coerceIn(0, MinutesRepo.MAX_TOKENS))
+            MinutesRepo.setScreenMinutes(root.optInt("screenMinutes", MinutesRepo.screenMinutes.value).coerceAtLeast(0))
+            LokiNotificationScheduler.scheduleNext(context)
+            LockWidget.updateAll(context)
+            recordEvent(context, "cloud_restore")
+            SyncManager.nudge()
+            "Restored from your cloud backup."
+        } catch (_: Exception) {
+            "Could not restore the backup. Check your internet and try again."
+        }
+    }
+
+    /** A simple CSV of habit history and writing entries, for spreadsheets. */
+    suspend fun exportCsv(context: Context): String {
+        fun esc(s: String): String = "\"" + s.replace("\"", "\"\"") + "\""
+        val sb = StringBuilder()
+        sb.append("type,date,habitId,kind,points,text,at\n")
+        habitLog(context).forEach { l ->
+            sb.append("habit,").append(l.date).append(',').append(l.habitId).append(",,")
+                .append(l.points).append(",,").append(l.at).append('\n')
+        }
+        writes(context).forEach { w ->
+            sb.append("write,").append(w.date).append(",,").append(w.kind).append(",,")
+                .append(esc(w.text)).append(',').append(w.at).append('\n')
+        }
+        return sb.toString()
+    }
+
     /** Deletes all of a user's Firestore data: subcollections first, then the record. */
     suspend fun deleteUserCloudData(uid: String) {
         val db = FirebaseFirestore.getInstance()
         val userRef = db.collection("users").document(uid)
-        for (sub in listOf("events", "writes", "habitLog", "wrapped")) {
+        for (sub in listOf("events", "writes", "habitLog", "wrapped", "backup")) {
             deleteDocs(userRef.collection(sub))
         }
         // This user's phones: remove them from the install list.
@@ -744,12 +1022,20 @@ object UserData {
                 listOf(
                     Keys.NAME, Keys.DOB, Keys.CONSENT_AT, Keys.BDAY_ACK_YEAR,
                     Keys.MONTH_HABITS, Keys.REMINDER_TIME, Keys.CUSTOM_HABITS,
-                    Keys.PENDING_EVENTS, Keys.HABIT_LOG, Keys.WRITE_ENTRIES, Keys.DONE_DAYS
+                    Keys.PENDING_EVENTS, Keys.HABIT_LOG, Keys.WRITE_ENTRIES, Keys.DONE_DAYS,
+                    Keys.GOAL, Keys.WAKE_TIME, Keys.SLEEP_TIME, Keys.STREAK_FREEZES,
+                    Keys.STREAK_FREEZE_AWARD_LEVEL, Keys.APP_OPENS, Keys.APP_OPEN_HOURS,
+                    Keys.REMINDER_TAPS, Keys.STARTER_PACKS_AWARDED, Keys.REMINDER_TONE_STATS,
+                    Keys.REMINDER_LAST_TONE, Keys.REMINDER_IGNORED, Keys.REMINDER_RECENT_LINES,
+                    Keys.HABIT_BRAIN_ENABLED, Keys.HABIT_BRAIN_STATE,
+                    Keys.MISSIONS_CLAIMED, Keys.GROUP_CODE, Keys.QUICK_MISSIONS_CLAIMED,
+                    Keys.EMERGENCY_UNLOCK_DAY, Keys.POINTS_LEDGER, Keys.PHOTO_STATS,
+                    Keys.SYNCED_TOKENS, Keys.SYNCED_SCREEN
                 ).forEach { p.remove(it) }
             }
         }
         AnalyticsRepo.setEnabled(context, false)
         HabitRepo.clearCustom()
-        ReminderScheduler.cancel(context)
+        LokiNotificationScheduler.cancel(context)
     }
 }

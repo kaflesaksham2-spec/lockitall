@@ -101,8 +101,8 @@ private fun ChanceGameCard(
 ) {
     Surface(
         color = Panel,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, borderColor),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(2.dp, borderColor),
         modifier = Modifier.fillMaxWidth()
     ) {
         val current = outcome
@@ -973,7 +973,7 @@ private fun DiceFace(value: Int, modifier: Modifier = Modifier, rotation: Float 
                 radius = pipRadius * 1.06f,
                 center = Offset(p.x + side * 0.012f, p.y + side * 0.016f)
             )
-            drawCircle(color = Ink, radius = pipRadius, center = p)
+            drawCircle(color = Color(0xFF3B3B3B), radius = pipRadius, center = p)
         }
     }
 }
@@ -1344,9 +1344,9 @@ internal fun CrashCard(tokens: Int) {
                 Modifier
                     .fillMaxWidth()
                     .height(150.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(PanelRaised)
-                    .border(1.dp, LineColor, RoundedCornerShape(10.dp))
+                    .border(1.dp, LineColor, RoundedCornerShape(16.dp))
             ) {
                 CrashGraph(
                     progress = crashProgress(crashCents),
@@ -1377,9 +1377,9 @@ internal fun CrashCard(tokens: Int) {
                 Modifier
                     .fillMaxWidth()
                     .height(130.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(PanelRaised)
-                    .border(1.dp, LineColor, RoundedCornerShape(10.dp))
+                    .border(1.dp, LineColor, RoundedCornerShape(16.dp))
             ) {
                 CrashGraph(
                     progress = 0f,
@@ -1417,9 +1417,9 @@ internal fun CrashCard(tokens: Int) {
                 Modifier
                     .fillMaxWidth()
                     .height(220.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(PanelRaised)
-                    .border(1.dp, LineColor, RoundedCornerShape(10.dp))
+                    .border(1.dp, LineColor, RoundedCornerShape(16.dp))
             ) {
                 CrashGraph(
                     progress = progress,

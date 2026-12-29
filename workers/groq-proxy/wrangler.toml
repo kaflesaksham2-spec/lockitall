@@ -7,3 +7,15 @@ preview_urls = false
 [vars]
 FIREBASE_PROJECT_ID = "lockitall"
 FIREBASE_PROJECT_NUMBER = "537534140568"
+# Vision model ids for each provider in the failover chain.
+# Change these here if a provider renames or retires a model.
+# Keys are NOT stored here. Set them as Worker secrets:
+#   wrangler secret put GEMINI_API_KEY
+#   wrangler secret put GROQ_API_KEY
+#   wrangler secret put CEREBRAS_API_KEY
+#   wrangler secret put OPENROUTER_API_KEY
+# A provider is skipped when its key secret is missing.
+GEMINI_MODEL = "gemini-2.5-flash"
+GROQ_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct"
+CEREBRAS_MODEL = ""
+OPENROUTER_MODEL = "google/gemma-4-26b-a4b-it:free"

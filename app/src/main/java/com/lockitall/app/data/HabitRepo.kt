@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.lockitall.app.loki.LokiEvent
+import com.lockitall.app.loki.LokiReactor
 import com.lockitall.app.util.await
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -292,7 +294,7 @@ object HabitRepo {
         val prefs = context.dataStore.data.first()
         if (prefs[Keys.habitLast(id)] == day) return 0
         context.dataStore.edit { it[Keys.habitLast(id)] = day }
-        MinutesRepo.addTokens(tokens)
+        MinutesRepo.addTokens(tokens, "Habit: $id")
         UserData.logHabit(context, id, tokens)
         return tokens
     }
@@ -308,7 +310,7 @@ object HabitRepo {
             p[Keys.habitLast("pushups")] = day
             p[Keys.habitLast("pushups_paid")] = (already + earn).toString()
         }
-        MinutesRepo.addTokens(earn)
+        MinutesRepo.addTokens(earn, "Push-ups ($reps reps)")
         UserData.logHabit(context, "pushups", earn)
         return earn
     }
@@ -343,7 +345,7 @@ object HabitRepo {
         val before = stepState(context, totalSteps, goalSteps)
         if (before.tokensReady > 0) {
             context.dataStore.edit { it[Keys.STEPS_CLAIMED] = before.tokensToday + before.tokensReady }
-            MinutesRepo.addTokens(before.tokensReady)
+            MinutesRepo.addTokens(before.tokensReady, "Daily steps")
             UserData.logHabit(context, "steps", before.tokensReady)
         }
         return stepState(context, totalSteps, goalSteps)

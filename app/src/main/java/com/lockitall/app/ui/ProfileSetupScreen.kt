@@ -1,7 +1,9 @@
 package com.lockitall.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -105,13 +108,16 @@ fun splitDob(dob: String): Triple<String, String, String> {
  */
 @Composable
 fun ProfileSetupScreen(
-    onDone: (name: String, dob: String) -> Unit,
+    onDone: (name: String, dob: String, goal: String, wake: String, sleep: String) -> Unit,
     onSignOut: () -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     var day by remember { mutableStateOf("") }
     var month by remember { mutableStateOf("") }
     var year by remember { mutableStateOf("") }
+    var goal by remember { mutableStateOf("Screen time") }
+    var wake by remember { mutableStateOf("08:00") }
+    var sleep by remember { mutableStateOf("22:00") }
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -124,9 +130,9 @@ fun ProfileSetupScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = null,
-                modifier = Modifier.size(38.dp)
+                painter = painterResource(R.drawable.ic_mascot_happy),
+                contentDescription = "Loki the Lock, the LockItAll mascot",
+                modifier = Modifier.size(44.dp)
             )
             Spacer(Modifier.width(9.dp))
             Text(
@@ -149,12 +155,36 @@ fun ProfileSetupScreen(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Add your name and your date of birth to continue. They are saved with your account.",
+            text = "Tell Loki a little about you, then add your name and date of birth to continue. They are saved with your account.",
             color = Muted,
             fontSize = 14.sp,
             lineHeight = 20.sp
         )
         Spacer(Modifier.height(18.dp))
+        Text("What is your main goal?", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        ChoiceGrid(
+            options = listOf("Screen time", "Focus", "Fitness", "Sleep"),
+            selected = goal,
+            onSelect = { goal = it }
+        )
+        Spacer(Modifier.height(12.dp))
+        Text("When do you wake up?", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        ChoiceGrid(
+            options = listOf("06:00", "07:00", "08:00", "09:00"),
+            selected = wake,
+            onSelect = { wake = it }
+        )
+        Spacer(Modifier.height(12.dp))
+        Text("When do you go to sleep?", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        ChoiceGrid(
+            options = listOf("21:00", "22:00", "23:00", "00:00"),
+            selected = sleep,
+            onSelect = { sleep = it }
+        )
+        Spacer(Modifier.height(16.dp))
         OutlinedTextField(
             value = name,
             onValueChange = { name = it.take(40) },
@@ -190,7 +220,7 @@ fun ProfileSetupScreen(
                     error = "Enter a real date of birth. For example: day 27, month 12, year 2010. It cannot be in the future."
                     return@Button
                 }
-                onDone(cleanName, dob)
+                onDone(cleanName, dob, goal, wake, sleep)
             },
             modifier = Modifier.fillMaxWidth().height(54.dp),
             shape = RoundedCornerShape(8.dp)
@@ -213,5 +243,37 @@ fun ProfileSetupScreen(
             Text("Sign out", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun ChoiceGrid(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { option ->
+                    val on = option == selected
+                    Surface(
+                        color = if (on) Amber else PanelRaised,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(2.dp, if (on) Amber else LineStrong),
+                        modifier = Modifier.weight(1f).height(42.dp).clickable { onSelect(option) }
+                    ) {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = option,
+                                color = if (on) OnAmber else Paper,
+                                fontFamily = Display,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

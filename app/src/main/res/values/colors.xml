@@ -1,17 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- LockItAll palette. Same values as the website (public/styles.css). -->
-    <color name="ink">#0E0F0B</color>
-    <color name="panel">#15160F</color>
-    <color name="panel_raised">#1D1E15</color>
-    <color name="line">#2B2D21</color>
-    <color name="line_strong">#3E4131</color>
-    <color name="amber">#FFB31A</color>
-    <color name="on_amber">#1B1200</color>
-    <color name="win_green">#8FE05A</color>
-    <color name="vermilion">#FF6A45</color>
-    <color name="paper">#F3EFE1</color>
-    <color name="muted">#A9A796</color>
-    <color name="faint">#83816F</color>
-    <color name="icon_bg">#15160F</color>
+    <!-- LockItAll palette, following the Duolingo app look (see Theme.kt). -->
+    <color name="ink">#FFFFFF</color>
+    <color name="panel">#FFFFFF</color>
+    <color name="panel_raised">#F7F7F7</color>
+    <color name="line">#E5E5E5</color>
+    <color name="line_strong">#D4D4D4</color>
+    <color name="amber">#58CC02</color>
+    <color name="amber_lip">#58A700</color>
+    <color name="on_amber">#FFFFFF</color>
+    <color name="win_green">#58A700</color>
+    <color name="vermilion">#FF4B4B</color>
+    <color name="blue">#1CB0F6</color>
+    <color name="blue_lip">#1899D6</color>
+    <color name="blue_wash">#DDF4FF</color>
+    <color name="green_wash">#D7FFB8</color>
+    <color name="red_wash">#FFDFE0</color>
+    <color name="flame">#FF9600</color>
+    <color name="gold">#FFC800</color>
+    <color name="paper">#4B4B4B</color>
+    <color name="muted">#777777</color>
+    <color name="faint">#AFAFAF</color>
+    <color name="icon_bg">#FFFFFF</color>
 </resources>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LockItAll Admin</title>
+  <link rel="stylesheet" href="/admin.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>LockItAll Admin</h1>
+      <button id="signoutBtn" class="ghost hidden">Sign out</button>
+    </header>
+
+    <div id="signin" class="card signin">
+      <h2>Sign in</h2>
+      <p class="muted">Read-only dashboard. Use the admin Google account.</p>
+      <input id="email" type="email" placeholder="Email" class="full" />
+      <input id="pass" type="password" placeholder="Password" class="full" />
+      <div class="row">
+        <button id="emailBtn">Sign in with email</button>
+        <button id="googleBtn" class="ghost">Sign in with Google</button>
+      </div>
+      <p id="authMsg" class="muted"></p>
+    </div>
+
+    <div id="panel" class="hidden">
+      <div class="grid">
+        <div class="card">
+          <h2>Phones</h2>
+          <div class="stat" id="phoneCount">0</div>
+          <p class="muted">Devices that opened the app.</p>
+        </div>
+        <div class="card">
+          <h2>Users</h2>
+          <div class="stat" id="userCount">0</div>
+          <p class="muted">Signed-in accounts.</p>
+        </div>
+        <div class="card">
+          <h2>Actions</h2>
+          <div class="row">
+            <button id="refreshBtn">Refresh</button>
+          </div>
+          <p class="muted" id="lastRefresh">Not loaded yet.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Phones</h2>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Email</th><th>Name</th><th>Model</th><th>Android</th><th>App</th><th>Last seen</th></tr></thead>
+            <tbody id="phones"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Users</h2>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Name</th><th>Email</th><th>Date of birth</th><th>Scrn points</th><th>Habits</th><th>Active days</th><th>Best streak</th></tr></thead>
+            <tbody id="users"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <p class="footer">Admin access is read-only. No writes from this page.</p>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

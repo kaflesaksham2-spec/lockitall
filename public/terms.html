@@ -40,10 +40,10 @@
 
 <main class="wrap legal">
   <h1>Terms of Use</h1>
-  <p class="updated">Last updated: 27 December 2026</p>
+  <p class="updated">Last updated: 29 December 2026</p>
 
   <h2>The service</h2>
-  <p>LockItAll is a free Android app and website made by one builder in Nepal. It helps you spend less time in chosen apps by asking you to earn scrn points. You earn scrn points with real-world habit tasks (push-ups, touch grass, make your bed, clean your room, daily steps, reading, deep breathing, journaling, gratitude) or in a small arcade. On the first run you pick the habits you want for the month and you can ask for a new habit; the admin can add it for everyone. Habit tasks and streaks are saved to your account and shown in a year-end Wrapped. While LockItAll is in beta it is free. There are no purchases or subscriptions.</p>
+  <p>LockItAll is a free Android app and website made by one builder in Nepal. It helps you spend less time in chosen apps by asking you to earn scrn points. You earn scrn points with real-world habit tasks (push-ups, touch grass, make your bed, clean your room, daily steps, reading, deep breathing, journaling, gratitude), with daily missions and an optional quick mission on the shield, or in a small arcade. On the first run you pick the habits you want for the month and you can ask for a new habit; the admin can add it for everyone. Habit tasks and streaks are saved to your account and shown in a year-end Wrapped. You can also join a study group with a shared goal. While LockItAll is in beta it is free. There are no purchases or subscriptions.</p>
 
   <h2>Your account</h2>
   <ul>
@@ -55,10 +55,10 @@
 
   <h2>scrn points and tasks</h2>
   <ul>
-    <li>scrn points is an in-app token. Convert scrn points to screen time in the Convert tab: 10 scrn points = 1 minute in a blocked app. scrn points has no cash value. You cannot buy scrn points, sell it, or win money with it.</li>
-    <li>Task rewards are as shown in the app. Most habit tasks pay once a day; push-ups and steps pay as you go up to the goal you choose. The two skill games (Target Tap and Stop the Bar) each pay 10 scrn points (1 minute) per win. Rewards and limits may change during beta.</li>
+    <li>scrn points is an in-app token. Convert scrn points to screen time in the Convert tab: 10 scrn points = 1 minute in a blocked app. The 5-minute unlock bundle costs 45 scrn points. scrn points has no cash value. You cannot buy scrn points, sell it, or win money with it.</li>
+    <li>Task rewards are as shown in the app. Most habit tasks pay once a day; push-ups and steps pay as you go up to the goal you choose. Daily missions pay 5 scrn points each, at 08:00 and 20:00, once a day. The quick mission on the shield pays 5 scrn points, at most 2 times a day. A streak freeze costs 50 scrn points and you can hold at most 2. You can unlock a blocked app for 2 minutes free once a day with "I need it now". The two skill games (Target Tap and Stop the Bar) each pay 10 scrn points (1 minute) per win. Rewards and limits may change during beta.</li>
     <li>Push-up counts and photo checks are estimates made by software. A rep may be missed, and a photo check may pass or fail a photo you think is fine. The push-up count is automatic; there are no manual rep buttons. Finish the set to claim points for the reps the camera counted.</li>
-    <li>Do not try to fake a task (for example with old photos or a video of someone else). Photo tasks are checked by the Groq API first, with the on-phone check as the offline fallback.</li>
+    <li>Do not try to fake a task (for example with old photos or a video of someone else). Photo tasks are checked by an AI provider through LockItAll's proxy first, with the on-phone check as the offline fallback.</li>
   </ul>
 
   <h2>No real money</h2>
@@ -66,10 +66,17 @@
 
   <h2>Your photos and words</h2>
   <ul>
-    <li>Proof photos are sent through LockItAll's photo-check proxy to the Groq API for a pass or fail check. The AI check runs first and decides when it answers; on-phone labels are the offline fallback. LockItAll deletes the photo from the app after the check and does not keep it. The app checks GitHub's public releases API for a newer version.</li>
+    <li>Proof photos are sent through LockItAll's photo-check proxy to one AI provider (currently Google Gemini, Groq, Cerebras or OpenRouter, whichever answers) for a pass or fail check. The AI check runs first and decides when it answers; on-phone labels are the offline fallback. LockItAll deletes the photo from the app after the check and does not keep it. The app checks GitHub's public releases API for a newer version.</li>
     <li>Journal and gratitude words are saved to your account so you can read them again. Only you can read them; the admin cannot. Do not rely on the app as your only copy of anything.</li>
     <li>The admin can read all saved data (progress, habit history, usage events, saved words, habit requests and basic phone details) for support, request review and abuse checks. The admin cannot change another user's scrn points or records. The admin does not sell it or share it with anyone else.</li>
     <li>Daily reminders are local notifications on your phone, shown every 2 hours from 8:00 to 22:00 if you turn them on. You can turn them off at any time on the About page.</li>
+  </ul>
+
+  <h2>Study groups</h2>
+  <ul>
+    <li>A study group is one shared code with one shared goal (10 active days a week together) and no rankings. The app shows only the group total.</li>
+    <li>Group members can read each other's display name and weekly active-day count in that group. Share the code only with people you trust, and leave the group if you no longer want to take part.</li>
+    <li>Study groups are for friendly shared goals. Do not use them to bully, spam or share other people's data.</li>
   </ul>
 
   <h2>Fair use</h2>
@@ -80,7 +87,7 @@
   </ul>
 
   <h2>What LockItAll is not</h2>
-  <p>LockItAll is a self-control helper, not a security or parental-control tool. It has easy escape hatches on purpose: you can remove a blocked app, turn off the overlay permission, sign out or uninstall the app. Android may stop the protection on some phones to save battery.</p>
+  <p>LockItAll is a self-control helper, not a security or parental-control tool. It has easy escape hatches on purpose: you can remove a blocked app, turn off the overlay permission, sign out, uninstall the app, or use the once-a-day 2-minute emergency unlock. Android may stop the protection on some phones to save battery.</p>
 
   <h2>Provided as it is</h2>
   <p>LockItAll is provided "as is" and "as available", without warranties of any kind. The builder does not promise that the app will always work, be free of errors, or keep your data without loss. To the extent the law allows, the builder is not liable for any loss caused by using LockItAll.</p>

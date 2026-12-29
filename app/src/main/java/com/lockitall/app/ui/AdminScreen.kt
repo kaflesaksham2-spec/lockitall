@@ -191,7 +191,7 @@ private fun AdminUsers() {
             Surface(
                 color = Panel,
                 shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, LineColor),
+                border = BorderStroke(2.dp, LineColor),
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable(enabled = p.uid.isNotBlank()) { detailUid = p.uid }
             ) {
                 Column(Modifier.padding(12.dp)) {
@@ -231,7 +231,7 @@ private fun AdminUsers() {
             Surface(
                 color = Panel,
                 shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, LineColor),
+                border = BorderStroke(2.dp, LineColor),
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable { detailUid = u.uid }
             ) {
                 Column(Modifier.padding(12.dp)) {
@@ -261,7 +261,7 @@ private fun StatCard(label: String, value: String, sub: String, modifier: Modifi
     Surface(
         color = Panel,
         shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, LineColor),
+        border = BorderStroke(2.dp, LineColor),
         modifier = modifier
     ) {
         Column(Modifier.padding(10.dp)) {
@@ -348,19 +348,21 @@ private fun AdminUserDetail(uid: String, onBack: () -> Unit) {
             )
         }
 
-        AdminSection("USAGE EVENTS (${d.events.size})")
-        if (d.events.isEmpty()) Text("No events saved.", color = Faint, fontSize = 12.sp)
-        d.events.forEach { e ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                Text(e.type, color = Paper, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(130.dp))
-                Text(
-                    text = listOf(e.detail, e.date, AdminTime.format(e.at)).filter { it.isNotBlank() }.joinToString(" · "),
-                    color = Muted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
+        AdminSection("HABIT TOTALS")
+        val totalHabits = d.habitLog.size
+        val activeDays = d.habitLog.map { it.date }.toSet().size
+        val (currentStreak, bestStreak) = UserData.streak(d.habitLog.map { it.date }.toSet())
+        Text(
+            text = "Habits completed: $totalHabits · Active days: $activeDays · Current streak: $currentStreak · Best streak: $bestStreak",
+            color = Paper,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Tab history and app-open counts are not shown to the admin.",
+            color = Faint,
+            fontSize = 11.sp
+        )
 
         AdminSection("MONTHLY HABITS")
         if (d.monthHabits.isEmpty()) Text("Nothing picked yet.", color = Faint, fontSize = 12.sp)
@@ -400,7 +402,7 @@ private fun OutlinedAction(label: String, onClick: () -> Unit) {
     Surface(
         color = Panel,
         shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, LineStrong),
+        border = BorderStroke(2.dp, LineStrong),
         modifier = Modifier.clickable(onClick = onClick)
     ) {
         Text(
@@ -468,8 +470,8 @@ private fun AdminRequests() {
         requests?.forEach { r ->
             Surface(
                 color = Panel,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, if (r.status == "pending") Amber.copy(alpha = 0.5f) else LineColor),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(2.dp, if (r.status == "pending") Amber.copy(alpha = 0.5f) else LineColor),
                 modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
             ) {
                 Column(Modifier.padding(12.dp)) {
@@ -579,8 +581,8 @@ private fun ApproveRequestDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = Panel,
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, LineColor),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(2.dp, LineColor),
             modifier = Modifier.fillMaxWidth().padding(12.dp).heightIn(max = 640.dp)
         ) {
             Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
@@ -697,8 +699,8 @@ private fun DeclineRequestDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = Panel,
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, LineColor),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(2.dp, LineColor),
             modifier = Modifier.fillMaxWidth().padding(12.dp)
         ) {
             Column(Modifier.padding(16.dp)) {
@@ -825,8 +827,8 @@ private fun AdminHabits() {
         list?.forEach { h ->
             Surface(
                 color = Panel,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, LineColor),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(2.dp, LineColor),
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
             ) {
                 Column(Modifier.padding(12.dp)) {
@@ -909,8 +911,8 @@ private fun CreateHabitDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = Panel,
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, LineColor),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(2.dp, LineColor),
             modifier = Modifier.fillMaxWidth().padding(12.dp).heightIn(max = 640.dp)
         ) {
             Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {

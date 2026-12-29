@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -56,11 +57,14 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lockitall.app.data.MinutesRepo
+import com.lockitall.app.loki.LokiEvent
+import com.lockitall.app.loki.LokiReactor
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------------
 // Arcade shell: three tabs
@@ -106,7 +110,7 @@ fun ArcadeScreen(
                 }
             }
         }
-        HorizontalDivider(color = LineColor)
+        HorizontalDivider(color = LineColor, thickness = 2.dp)
 
         when (selectedTab) {
             1 -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -120,7 +124,7 @@ fun ArcadeScreen(
                 Spacer(Modifier.height(10.dp))
                 StopBarGame(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onEarn = { MinutesRepo.addTokens(it) }
+                    onEarn = { MinutesRepo.addTokens(it, "Stop the Bar") }
                 )
             }
             2 -> ChanceTab(tokens = tokens, age13 = age13, onAgeChange = onAgeChange)
@@ -135,7 +139,7 @@ fun ArcadeScreen(
                 Spacer(Modifier.height(10.dp))
                 TargetTapGame(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onEarn = { MinutesRepo.addTokens(it) }
+                    onEarn = { MinutesRepo.addTokens(it, "Target Tap") }
                 )
             }
         }
@@ -253,9 +257,9 @@ fun TargetTapGame(modifier: Modifier = Modifier, onEarn: (Int) -> Unit) {
 
     Box(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(Panel)
-            .border(1.dp, LineColor, RoundedCornerShape(12.dp))
+            .border(1.dp, LineColor, RoundedCornerShape(16.dp))
     ) {
         if (phase == TapPhase.IDLE) {
             GameIntro(
@@ -452,9 +456,9 @@ fun StopBarGame(modifier: Modifier = Modifier, onEarn: (Int) -> Unit) {
 
     Box(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(Panel)
-            .border(1.dp, LineColor, RoundedCornerShape(12.dp))
+            .border(1.dp, LineColor, RoundedCornerShape(16.dp))
     ) {
         if (phase == BarPhase.IDLE) {
             GameIntro(
@@ -658,7 +662,7 @@ fun ChanceTab(tokens: Int, age13: Boolean, onAgeChange: (Boolean) -> Unit) {
         Surface(
             color = Panel,
             shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, LineColor),
+            border = BorderStroke(2.dp, LineColor),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -681,8 +685,8 @@ fun ChanceTab(tokens: Int, age13: Boolean, onAgeChange: (Boolean) -> Unit) {
         if (!age13) {
             Surface(
                 color = Panel,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, LineColor),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(2.dp, LineColor),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(18.dp)) {
@@ -764,8 +768,8 @@ private fun DoubleOrNothingCard(tokens: Int) {
 
     Surface(
         color = Panel,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, LineColor),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(2.dp, LineColor),
         modifier = Modifier.fillMaxWidth()
     ) {
         val current = result
@@ -831,9 +835,9 @@ private fun DoubleOrNothingCard(tokens: Int) {
                     onClick = {
                         if (canPlay) {
                             val stake = wager
-                            MinutesRepo.addTokens(-stake)
+                            MinutesRepo.addTokens(-stake, "Double or Nothing stake")
                             val won = Random.nextInt(100) < 45
-                            if (won) MinutesRepo.addTokens(stake * 2)
+                            if (won) MinutesRepo.addTokens(stake * 2, "Double or Nothing win")
                             val newBalance = MinutesRepo.tokens.value
                             result = ChanceResult(
                                 won = won,
@@ -862,6 +866,8 @@ private fun DoubleOrNothingCard(tokens: Int) {
 
 @Composable
 private fun HighStakesCard(tokens: Int) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
     var result by remember { mutableStateOf<ChanceResult?>(null) }
     var showWarning by remember { mutableStateOf(false) }
     val canPlay = tokens > 0
@@ -874,7 +880,8 @@ private fun HighStakesCard(tokens: Int) {
         } else {
             0
         }
-        MinutesRepo.setTokens(newBalance)
+        MinutesRepo.addTokens(newBalance - tokens, "High Stakes")
+        if (won) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { runCatching { LokiReactor.react(context, LokiEvent.HIGH_STAKES_WIN) } }
         result = ChanceResult(
             won = won,
             title = if (won) "Your balance doubled to $newBalance scrn points" else "You lost all your scrn points",
@@ -930,8 +937,8 @@ private fun HighStakesCard(tokens: Int) {
 
     Surface(
         color = Panel,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, Vermilion.copy(alpha = 0.45f)),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(2.dp, Vermilion.copy(alpha = 0.45f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         val current = result

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
@@ -53,7 +54,8 @@ fun HabitPickerScreen(
     isChange: Boolean,
     onDone: (List<String>) -> Unit,
     onCancel: (() -> Unit)?,
-    onSignOut: (() -> Unit)?
+    onSignOut: (() -> Unit)?,
+    onStarterPack: (String) -> Unit = {}
 ) {
     val label = UserData.monthLabel(month)
     val monthName = label.substringBefore(" ")
@@ -123,11 +125,36 @@ fun HabitPickerScreen(
                     lineHeight = 20.sp
                 )
                 Spacer(Modifier.height(14.dp))
+                Text("STARTER PACKS · EACH GIVES 1 STREAK FREEZE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                Spacer(Modifier.height(6.dp))
+                val packs = listOf(
+                    "Starter" to listOf("pushups", "bed", "gratitude"),
+                    "Fitness" to listOf("pushups", "steps"),
+                    "Mind" to listOf("reading", "breathing", "journal"),
+                    "Home" to listOf("grass", "bed", "room")
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    packs.forEach { (name, ids) ->
+                        val available = ids.filter { id -> habits.any { it.id == id } }
+                        OutlinedButton(
+                            onClick = {
+                                selected = available.toSet()
+                                onStarterPack(name)
+                            },
+                            modifier = Modifier.weight(1f).height(40.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                        ) {
+                            Text(name, color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
                 habits.forEach { habit ->
                     val on = habit.id in selected
                     Surface(
                         color = if (on) PanelRaised else Panel,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(if (on) 2.dp else 1.dp, if (on) Amber else LineColor),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -231,8 +258,8 @@ fun HabitPickerScreen(
                 chosen.forEachIndexed { i, habit ->
                     Surface(
                         color = Panel,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, LineColor),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(2.dp, LineColor),
                         modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
                     ) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {

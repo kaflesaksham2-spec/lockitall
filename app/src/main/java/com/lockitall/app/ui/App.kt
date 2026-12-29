@@ -63,14 +63,23 @@ import com.lockitall.app.data.MinutesRepo
 import com.lockitall.app.data.SyncManager
 import com.lockitall.app.data.SyncStatus
 import com.lockitall.app.data.UpdateChecker
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.lockitall.app.data.UserData
 import com.lockitall.app.data.dataStore
+import com.lockitall.app.service.LokiNotificationScheduler
 import com.lockitall.app.service.ReminderScheduler
+import com.lockitall.app.loki.LokiEvent
+import com.lockitall.app.loki.LokiReactor
+import com.lockitall.app.loki.LokiRepo
+import com.lockitall.app.loki.LokiReactions
 import com.lockitall.app.service.ShieldService
 import com.lockitall.app.util.SystemUtils
+import com.lockitall.app.widget.LockWidget
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.util.Locale
 
 @Composable
 fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
@@ -128,15 +137,37 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
     val adminAccount = UserData.isAdmin(user)
     val profileReady = name.isNotBlank() && UserData.validDob(dob)
 
+    // Crash reporting follows consent: on only after the user agrees.
+    LaunchedEffect(signedIn, consentGiven) {
+        FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(signedIn && consentGiven)
+    }
+
+    // Keep the home widget fresh when points or habits change.
+    LaunchedEffect(tokens, prefs[Keys.DONE_DAYS], prefs[Keys.STREAK_FREEZES], prefs[Keys.MONTH_HABITS], prefs[Keys.NAME], prefs[Keys.REMINDER_IGNORED]) {
+        LockWidget.updateAll(context)
+    }
+
     // On sign-in (with consent): analytics on, app-open event, custom habits, reminders, install list.
     LaunchedEffect(signedIn, consentGiven, profileReady) {
         if (signedIn && consentGiven) {
             AnalyticsRepo.setEnabled(context, true)
+            FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(true)
             UserData.recordEvent(context, "app_open")
+            UserData.noteAppOpen(context)
             HabitRepo.refreshCustom(context)
+            // Reminders are always on while signed in. No separate switch.
             val time = UserData.reminderTime(context)
-            if (time.isNotEmpty()) ReminderScheduler.schedule(context, time)
+            if (time.isEmpty()) UserData.setReminderTime(context, "08:00") else scope.launch { LokiNotificationScheduler.scheduleNext(context) }
             UserData.registerInstall(context)
+            LockWidget.updateAll(context)
+            scope.launch {
+                val stats = runCatching { LokiRepo.stats(context) }.getOrNull()
+                if (stats?.firstMetDay.isNullOrBlank()) {
+                    runCatching { LokiReactor.react(context, LokiEvent.FIRST_MEET) }
+                } else {
+                    runCatching { LokiReactor.maybeWelcomeBack(context) }
+                }
+            }
         }
     }
 
@@ -147,6 +178,7 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
+        Box(Modifier.fillMaxSize()) {
         when {
             user == null -> SignInScreen(lastMethod = prefs[Keys.LAST_METHOD])
             !consentGiven -> ConsentScreen(
@@ -155,9 +187,10 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
                 onSignOut = { scope.launch { AuthRepo.signOut(context) } }
             )
             !adminAccount && !profileReady -> ProfileSetupScreen(
-                onDone = { n, d ->
+                onDone = { n, d, goal, wake, sleep ->
                     scope.launch {
                         UserData.setProfile(context, n, d)
+                        UserData.setOnboarding(context, goal, wake, sleep)
                         UserData.registerInstall(context)
                     }
                 },
@@ -182,7 +215,10 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
                         onCancel = if (pickerOpen && picked.isNotEmpty()) {
                             { pickerOpen = false }
                         } else null,
-                        onSignOut = { scope.launch { AuthRepo.signOut(context) } }
+                        onSignOut = { scope.launch { AuthRepo.signOut(context) } },
+                        onStarterPack = { name ->
+                            scope.launch { UserData.grantStarterFreeze(context, name) }
+                        }
                     )
                 }
             }
@@ -243,6 +279,8 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
                 }
             )
         }
+        LokiReactionHost()
+        }
     }
 }
 
@@ -274,6 +312,7 @@ private fun MainScaffold(
     onAgeChange: (Boolean) -> Unit
 ) {
     var mainTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Block, 1 = Habits, 2 = Arcade, 3 = Convert, 4 = Admin
+    var focusNext by remember { mutableStateOf(false) }
     var arcadeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Minigames, 1 = Skill, 2 = Chance
     var update by remember { mutableStateOf<UpdateChecker.Update?>(null) }
     val context = LocalContext.current
@@ -287,6 +326,10 @@ private fun MainScaffold(
         when (requested) {
             ShieldService.TAB_TASKS -> {
                 mainTab = 1; onTabConsumed()
+            }
+            ShieldService.TAB_TASKS_FOCUS -> {
+                mainTab = 1; focusNext = true; onTabConsumed()
+                scope.launch { UserData.noteReminderTap(context) }
             }
             ShieldService.TAB_ARCADE -> {
                 mainTab = 2; arcadeTab = 0; onTabConsumed()
@@ -324,7 +367,7 @@ private fun MainScaffold(
                     onFixPermissions = { if (!hasUsage) onOpenUsage() else onOpenOverlay() },
                     onToggle = onToggleBlock
                 )
-                1 -> HabitsScreen(onChangeMonth = onChangeMonth)
+                1 -> HabitsScreen(onChangeMonth = onChangeMonth, autoOpenFocus = focusNext, onFocusConsumed = { focusNext = false })
                 2 -> ArcadeScreen(
                     tokens = tokens,
                     selectedTab = arcadeTab,
@@ -351,9 +394,9 @@ private fun MainScaffold(
 @Composable
 private fun BirthdayBanner(name: String, onAck: () -> Unit) {
     Surface(
-        color = PanelRaised,
-        border = BorderStroke(1.dp, Amber.copy(alpha = 0.5f)),
-        shape = RoundedCornerShape(8.dp),
+        color = AmberWash,
+        border = BorderStroke(2.dp, Amber.copy(alpha = 0.5f)),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Row(
@@ -362,17 +405,17 @@ private fun BirthdayBanner(name: String, onAck: () -> Unit) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "HAPPY BIRTHDAY, ${name.uppercase()}!",
-                    color = Amber,
+                    text = "HAPPY BIRTHDAY, ${name.uppercase(Locale.US)}!",
+                    color = WinGreen,
                     fontFamily = Display,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp
                 )
-                Text("Have a great day. Keep your streak going.", color = Muted, fontSize = 12.sp)
+                Text("Have a great day. Keep your streak going.", color = Paper, fontSize = 12.sp)
             }
             TextButton(onClick = onAck) {
-                Text("Thanks", color = Amber, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Thanks", color = WinGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -383,25 +426,25 @@ private fun UpdateBanner(info: UpdateChecker.Update, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(PanelRaised)
+            .background(BlueWash)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = "NEW RELEASE ${info.name.uppercase()}",
-                color = Amber,
+                text = "NEW RELEASE ${info.name.uppercase(Locale.US)}",
+                color = Blue,
                 fontFamily = Display,
-                fontSize = 16.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp
             )
-            Text("Tap to download the new version.", color = Muted, fontSize = 12.sp)
+            Text("Tap to download the new version.", color = Paper, fontSize = 12.sp)
         }
-        Tag("DOWNLOAD", WinGreen)
+        Tag("DOWNLOAD", Blue)
     }
-    HorizontalDivider(color = LineColor)
+    HorizontalDivider(color = LineColor, thickness = 2.dp)
 }
 
 @Composable
@@ -415,7 +458,7 @@ private fun TopBar(tokens: Int, screenMinutes: Int, onOpenSetup: () -> Unit, mod
     }
     val syncColor = when (sync) {
         SyncStatus.SYNCED -> WinGreen
-        SyncStatus.SYNCING -> Amber
+        SyncStatus.SYNCING -> Flame
         SyncStatus.OFFLINE -> Vermilion
         SyncStatus.SIGNED_OUT -> Faint
     }
@@ -426,7 +469,7 @@ private fun TopBar(tokens: Int, screenMinutes: Int, onOpenSetup: () -> Unit, mod
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_logo),
-                contentDescription = null,
+                contentDescription = "LockItAll logo",
                 modifier = Modifier.size(26.dp)
             )
             Spacer(Modifier.width(8.dp))
@@ -435,36 +478,36 @@ private fun TopBar(tokens: Int, screenMinutes: Int, onOpenSetup: () -> Unit, mod
                     text = "LOCKITALL",
                     color = Amber,
                     fontFamily = Display,
-                    fontSize = 20.sp,
+                    fontSize = 23.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.6.sp,
+                    letterSpacing = 1.2.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = syncLabel,
                     color = syncColor,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.7.sp,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             BalanceChip(tokens, screenMinutes)
             TextButton(onClick = onOpenSetup) {
-                Text("About", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("About", color = Blue, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
-        HorizontalDivider(color = LineColor)
+        HorizontalDivider(color = LineColor, thickness = 2.dp)
     }
 }
 
 @Composable
 private fun BottomBar(selected: Int, isAdmin: Boolean, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth().background(Ink)) {
-        HorizontalDivider(color = LineColor)
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        HorizontalDivider(color = LineColor, thickness = 2.dp)
+        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp, horizontal = 4.dp)) {
             BottomItem(R.drawable.ic_nav_block, "Block list", selected == 0, { onSelect(0) }, Modifier.weight(1f))
             BottomItem(R.drawable.ic_nav_habits, "Habits", selected == 1, { onSelect(1) }, Modifier.weight(1f))
             BottomItem(R.drawable.ic_nav_arcade, "Arcade", selected == 2, { onSelect(2) }, Modifier.weight(1f))
@@ -484,32 +527,69 @@ private fun BottomItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val color = if (selected) Amber else Muted
+    val color = if (selected) Blue else Faint
     Column(
         modifier = modifier
             .selectable(selected = selected, onClick = onClick, role = Role.Tab)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
+        // Active tab sits in a light-blue pill, like the Duolingo tab bar.
+        Column(
             Modifier
-                .width(22.dp)
-                .height(2.dp)
-                .background(if (selected) Amber else Color.Transparent)
-        )
-        Spacer(Modifier.height(8.dp))
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = label,
-            color = color,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-        )
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (selected) BlueWash else Color.Transparent)
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = label,
+                tint = color,
+                modifier = Modifier.size(23.dp)
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = label,
+                color = color,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun LokiReactionHost() {
+    val moment by LokiReactions.current.collectAsState()
+    val currentMoment = moment
+    if (currentMoment != null) {
+        LaunchedEffect(currentMoment) {
+            delay(4200)
+            LokiReactions.clear()
+        }
+        Surface(
+            color = Panel,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(2.dp, Amber),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(currentMoment.expression.res),
+                    contentDescription = currentMoment.expression.name,
+                    modifier = Modifier.size(52.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(currentMoment.name, color = Amber, fontFamily = Display, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(currentMoment.line, color = Paper, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+                TextButton(onClick = { LokiReactions.clear() }) { Text("OK", color = Muted) }
+            }
+        }
     }
 }

@@ -32,7 +32,7 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=10">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -108,6 +108,12 @@
       <path d="M12 3 19.5 6v5.5c0 4.6-3.1 7.8-7.5 9.5-4.4-1.7-7.5-4.9-7.5-9.5V6Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
       <path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
+    <symbol id="loki" viewBox="0 0 96 96">
+      <path d="M48 8 82 20v26c0 21-15 36-34 42C29 82 14 67 14 46V20Z" fill="#15160F" stroke="#FFB31A" stroke-width="5" stroke-linejoin="round"/>
+      <circle cx="37" cy="44" r="4.5" fill="#FFB31A"/>
+      <circle cx="59" cy="44" r="4.5" fill="#FFB31A"/>
+      <path d="M38 60c5 5 15 5 20 0" fill="none" stroke="#FFB31A" stroke-width="3.5" stroke-linecap="round"/>
+    </symbol>
   </defs>
 </svg>
 
@@ -126,10 +132,12 @@
       <a href="#habits">Habits</a>
       <a href="#arcade">The arcade</a>
       <a href="#privacy">Privacy</a>
+      <a href="#try">Try it</a>
       <a href="#faq">FAQ</a>
       <a class="nav-cta" data-apk href="https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.7/LockItAll-v1.7.apk" rel="noopener">Download APK</a>
     </nav>
   </div>
+  <div class="scroll-rail" aria-hidden="true"><span id="scroll-bar"></span></div>
 </header>
 
 <main id="main">
@@ -155,34 +163,42 @@
         <p class="hero-fine">Sign in inside the app. Your scrn points, goals and block list sync to your account.</p>
       </div>
 
-      <aside class="meter" aria-labelledby="meter-title">
-        <div class="meter-head">
-          <span class="mono-label" id="meter-title">How scrn points works</span>
-          <span class="mono-label dim">4 rules</span>
+      <!-- Hero stage: the loop in six beats, as big 3D type. It plays on its
+           own from the first paint, so the motion is visible at the top. -->
+      <aside class="hero-stage" id="hero-stage" aria-labelledby="hero-stage-title" data-tone="amber">
+        <div class="hero-stage-head">
+          <span class="mono-label amber" id="hero-stage-title">How scrn points works</span>
+          <div class="hero-stage-tools">
+            <span class="mono-label dim"><span id="hero-stage-count">01</span> / 06</span>
+            <button type="button" class="hero-stage-pause" id="hero-stage-pause" aria-label="Pause the automatic loop">Pause</button>
+          </div>
         </div>
-        <ol class="meter-list">
-          <li>
-            <span class="meter-no">01</span>
-            <span class="meter-key">Earn</span>
-            <span class="meter-text">Do a habit task: 1 push-up pays <strong>10 scrn points</strong>, touching grass pays <strong>20</strong>. Or win in the arcade: <strong>10 scrn points</strong> (1 minute) per skill-game win, or risk points in the chance games.</span>
-          </li>
-          <li>
-            <span class="meter-no">02</span>
-            <span class="meter-key">Spend</span>
-            <span class="meter-text">Open the <strong>Convert</strong> tab and turn scrn points into screen time. <strong>10 scrn points = 1 minute</strong> in a blocked app.</span>
-          </li>
-          <li>
-            <span class="meter-no">03</span>
-            <span class="meter-key">Pause</span>
-            <span class="meter-text">Home screen, Settings or any other app: the countdown stops.</span>
-          </li>
-          <li>
-            <span class="meter-no">04</span>
-            <span class="meter-key">Lock</span>
-            <span class="meter-text">When your <strong>screen time reaches 0</strong>, the shield covers every blocked app until you convert more.</span>
-          </li>
-        </ol>
-        <p class="meter-foot">Example: 3 push-ups = 30 scrn points = 3 minutes of screen time.</p>
+
+        <div class="stage-3d" aria-hidden="true">
+          <span class="word3d" id="hero-word">LOCK</span>
+        </div>
+
+        <p class="hero-stage-line" id="hero-stage-line">Pick the apps that steal your time. Settings and the dialer stay open.</p>
+
+        <div class="hero-track" aria-hidden="true">
+          <svg class="hero-track-svg" viewBox="0 0 480 60" preserveAspectRatio="none" focusable="false">
+            <path class="hero-track-ghost" d="M10 30 H470"/>
+            <path class="hero-track-live" id="hero-track-live" d="M10 30 H470"/>
+          </svg>
+          <span class="hero-track-loki" id="hero-track-loki"><svg viewBox="0 0 96 96"><use href="#loki"/></svg></span>
+        </div>
+
+        <div class="hero-beats" id="hero-beats" role="group" aria-label="The loop in six beats: jump to a beat">
+          <button type="button" class="hero-beat" data-word="LOCK" data-tone="amber" data-line="Pick the apps that steal your time. Settings and the dialer stay open." aria-label="Beat 1: Lock"></button>
+          <button type="button" class="hero-beat" data-word="EARN" data-tone="green" data-line="Push-ups, touch grass, make your bed. Real tasks pay scrn points." aria-label="Beat 2: Earn"></button>
+          <button type="button" class="hero-beat" data-word="PLAY" data-tone="amber" data-line="Or win scrn points in the arcade: two skill games and six chance games." aria-label="Beat 3: Play"></button>
+          <button type="button" class="hero-beat" data-word="CONVERT" data-tone="green" data-line="Turn scrn points into screen time. 10 scrn points = 1 minute." aria-label="Beat 4: Convert"></button>
+          <button type="button" class="hero-beat" data-word="SPEND" data-tone="amber" data-line="The timer runs only while a blocked app is on screen. Leave it, and the countdown pauses." aria-label="Beat 5: Spend"></button>
+          <button type="button" class="hero-beat" data-word="REPEAT" data-tone="green" data-line="Back at 0? The shield returns. Earn, convert, repeat." aria-label="Beat 6: Repeat"></button>
+        </div>
+
+        <p class="hero-stage-foot">Example: 3 push-ups = 30 scrn points = 3 minutes of screen time.</p>
+        <p class="sr-only" id="hero-stage-live" aria-live="polite"></p>
       </aside>
     </div>
 
@@ -193,6 +209,133 @@
         <li>Android 8.0 and newer</li>
         <li>Free while in beta</li>
       </ul>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       00 The journey (14 motion beats)
+       Pacing study: "Cloudera: Your journey to enterprise AI" (29s, 14
+       beats): a start, obstacles, two paths that meet, and the same
+       character at one shared destination. Scroll moves Loki along the
+       route; each beat gets one idea and a quick 280ms entrance.
+       ============================================================ -->
+  <section class="journey" id="journey" aria-labelledby="journey-title">
+    <div class="journey-pin">
+      <div class="wrap journey-top">
+        <p class="kicker"><span class="kicker-no">00</span> The journey · 14 beats</p>
+        <h2 id="journey-title">From unlocked to locked in, beat by beat.</h2>
+      </div>
+
+      <div class="wrap journey-stage">
+        <div class="journey-map" aria-hidden="true">
+          <svg class="journey-svg" viewBox="0 0 1000 260" preserveAspectRatio="none" focusable="false">
+            <path class="route-ghost" d="M40 170 C 100 92, 150 214, 224 152 S 326 118, 356 130 L 712 130 L 936 130"/>
+            <path class="route-ghost" d="M396 130 C 436 54, 626 44, 712 130"/>
+            <path class="route-ghost" d="M396 130 C 436 222, 626 230, 712 130"/>
+            <path id="journey-route" class="route-live" d="M40 170 C 100 92, 150 214, 224 152 S 326 118, 356 130 L 712 130 L 936 130"/>
+            <path id="journey-branch-habits" class="route-branch habits" d="M396 130 C 436 54, 626 44, 712 130"/>
+            <path id="journey-branch-arcade" class="route-branch arcade" d="M396 130 C 436 222, 626 230, 712 130"/>
+            <circle class="start-dot" cx="40" cy="170" r="5"/>
+            <g id="journey-dest" class="dest">
+              <circle class="dest-ring" cx="936" cy="130" r="16"/>
+              <circle class="dest-core" cx="936" cy="130" r="5"/>
+            </g>
+          </svg>
+          <span class="map-label start">Start</span>
+          <span class="map-label habits">Habits</span>
+          <span class="map-label arcade">Arcade</span>
+          <span class="map-label dest">Screen time</span>
+          <div class="journey-loki" id="journey-loki"><svg viewBox="0 0 96 96"><use href="#loki"/></svg></div>
+        </div>
+
+        <div class="journey-card">
+          <div class="journey-card-head">
+            <p class="mono-label amber">Beat <span id="journey-count">01</span> / 14</p>
+            <span class="tag" id="journey-tag">The start</span>
+          </div>
+          <ol class="beats" id="beats">
+            <li class="beat" data-tag="The start" data-tone="amber">
+              <h3 class="beat-title">Start here.</h3>
+              <p class="beat-line">Your phone is open. The apps are open. Time is going.</p>
+            </li>
+            <li class="beat" data-tag="Obstacle" data-tone="red">
+              <h3 class="beat-title">The apps pull you in.</h3>
+              <p class="beat-line">Reels, chats and shorts are built to keep you scrolling.</p>
+            </li>
+            <li class="beat" data-tag="Step 1" data-tone="amber">
+              <h3 class="beat-title">Pick the apps to lock.</h3>
+              <p class="beat-line">Choose only the apps that steal your time. Settings, the dialer and emergency screens stay open.</p>
+            </li>
+            <li class="beat" data-tag="Step 2" data-tone="amber">
+              <h3 class="beat-title">The shield covers them.</h3>
+              <p class="beat-line">Open a blocked app and LockItAll draws the shield on top of it.</p>
+            </li>
+            <li class="beat" data-tag="Obstacle" data-tone="red">
+              <h3 class="beat-title">Your screen time hits 0.</h3>
+              <p class="beat-line">The shield stays up until you earn scrn points and convert them.</p>
+            </li>
+            <li class="beat" data-tag="Path one" data-tone="green">
+              <h3 class="beat-title">Habits pay scrn points.</h3>
+              <p class="beat-line">Real-world tasks in the Habits tab. The camera counts push-ups by itself.</p>
+              <div class="beat-tags">
+                <span class="tag tag-pay">Push-ups +10 a rep</span>
+                <span class="tag tag-pay">Touch grass +20</span>
+                <span class="tag tag-pay">Clean your room +30</span>
+                <span class="tag tag-pay">Daily steps +10 / 1,000</span>
+              </div>
+            </li>
+            <li class="beat" data-tag="Path two" data-tone="green">
+              <h3 class="beat-title">The arcade pays too.</h3>
+              <p class="beat-line">Two skill games each pay 10 scrn points. Six chance games can win or lose them.</p>
+              <div class="beat-tags">
+                <span class="tag tag-pay">Target Tap +10</span>
+                <span class="tag tag-pay">Stop the Bar +10</span>
+                <span class="tag tag-risk">Chance games risk points</span>
+              </div>
+            </li>
+            <li class="beat" data-tag="Converge" data-tone="amber">
+              <h3 class="beat-title">Two paths. One balance.</h3>
+              <p class="beat-line">Habits and the arcade both pay into the same balance: scrn points.</p>
+            </li>
+            <li class="beat" data-tag="Convert" data-tone="amber">
+              <h3 class="beat-title">10 scrn points = 1 minute.</h3>
+              <p class="beat-line">Open the Convert tab and turn scrn points into screen time.</p>
+              <div class="beat-tags"><span class="tag tag-pay">10 scrn points = 1 minute</span></div>
+            </li>
+            <li class="beat" data-tag="Spend" data-tone="amber">
+              <h3 class="beat-title">Spend it on a locked app.</h3>
+              <p class="beat-line">The timer counts down only while a blocked app is on screen.</p>
+            </li>
+            <li class="beat" data-tag="Pause" data-tone="amber">
+              <h3 class="beat-title">Leave the app. The timer stops.</h3>
+              <p class="beat-line">Home screen, Settings or any other app: the countdown pauses.</p>
+            </li>
+            <li class="beat" data-tag="Loop" data-tone="amber">
+              <h3 class="beat-title">Back at 0? The shield returns.</h3>
+              <p class="beat-line">Do one more habit or play one more round. The loop starts again.</p>
+            </li>
+            <li class="beat" data-tag="Loki" data-tone="amber">
+              <h3 class="beat-title">Loki keeps score.</h3>
+              <p class="beat-line">Streaks, reminders every 2 hours and Wrapped at the end of the week, month and year.</p>
+            </li>
+            <li class="beat" data-tag="Shared destination" data-tone="green">
+              <h3 class="beat-title">Same crew. One destination.</h3>
+              <p class="beat-line">Less scrolling. More real life. Free on Android.</p>
+              <div class="beat-tags">
+                <span class="tag tag-pay">Free in beta</span>
+                <span class="tag">Android 8.0 and newer</span>
+              </div>
+              <div class="beat-cta">
+                <a class="btn btn-primary btn-download" data-apk href="https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.7/LockItAll-v1.7.apk" rel="noopener">
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+                  <span data-apk-label>Download for Android (APK)</span>
+                </a>
+              </div>
+            </li>
+          </ol>
+          <div class="journey-ticks" id="journey-ticks" role="group" aria-label="Jump to a beat"></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -545,10 +688,10 @@
         <div>
           <p class="kicker"><span class="kicker-no">04</span> Privacy</p>
           <h2 id="privacy-title">Your data, in plain words.</h2>
-          <p class="section-lead">Before anything is saved, LockItAll asks for your agreement. It keeps your progress, monthly habits, streak, saved journal and gratitude words and a short activity log on your phone and syncs them to your account. Only you and the app's one admin can read them. Proof photos are sent to Groq's API for the first AI check; the check on your phone is the offline fallback, and no photo is kept. Your raw step count stays on your phone. It cannot read your messages.</p>
+          <p class="section-lead">Before anything is saved, LockItAll asks for your agreement. It keeps your progress, monthly habits, streak, saved journal and gratitude words and a short activity log on your phone and syncs them to your account. Only you and the app's one admin can read them. Proof photos are checked on your phone for blur or darkness first, then sent through our proxy to an AI provider (Google Gemini, Groq, Cerebras or OpenRouter, whichever answers). The on-phone check is the offline fallback, and no photo is kept. Your raw step count stays on your phone. It cannot read your messages.</p>
           <blockquote class="privacy-plate">
             <p class="mono-label amber">The app's privacy promise</p>
-            LockItAll asks you first, then saves what you earn, pick and write to your account so it follows you to a new phone. Only you and the app's one admin account can read it. Proof photos are sent to Groq's API for the first AI check and are not kept. Journal and gratitude words are saved, not shared with other users. Daily reminders run on your phone. No ads. It does not read your messages.
+            LockItAll asks you first, then saves what you earn, pick and write to your account so it follows you to a new phone. Only you and the app's one admin account can read it. Proof photos are checked on your phone first, then sent through our proxy to an AI provider for the check, and are not kept. Journal and gratitude words are saved, not shared with other users. Daily reminders run on your phone. No ads. It does not read your messages.
           </blockquote>
           <p class="site-note">Sign-in happens only inside the app. This website has no accounts and does not track you. Read the <a href="privacy.html">Privacy Policy</a> and <a href="terms.html">Terms</a>.</p>
         </div>
@@ -577,7 +720,7 @@
         <tbody>
           <tr>
             <th scope="row">Internet</th>
-            <td>Used for sign-in, for syncing your progress, monthly habits, saved journal and gratitude words, activity log and requests with your account (Google Firebase and, after you agree, Firebase Analytics), and for the AI photo check (Cloudflare Worker proxy to the Groq API).</td>
+            <td>Used for sign-in, for syncing your progress, monthly habits, saved journal and gratitude words, activity log and requests with your account (Google Firebase and, after you agree, Firebase Analytics), and for the AI photo check (Cloudflare Worker proxy to an AI provider such as Google Gemini, Groq, Cerebras or OpenRouter).</td>
           </tr>
           <tr>
             <th scope="row">Camera <span class="tag">Optional</span></th>
@@ -605,12 +748,60 @@
   </section>
 
   <!-- ============================================================
-       05 FAQ
+       05 Try it: loop demo and earn-back calculator
+       ============================================================ -->
+  <section class="section" id="try" aria-labelledby="try-title">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="kicker"><span class="kicker-no">05</span> Try it</p>
+        <div>
+          <h2 id="try-title">Try the loop in 15 seconds.</h2>
+          <p class="section-lead">No install, no account. Tap Lock, Earn and Convert to see how scrn points work. This is a demo with example numbers, not the app.</p>
+        </div>
+      </header>
+
+      <div class="try-grid">
+        <div class="plate demo" id="loop-demo">
+          <p class="mono-label amber">The loop demo</p>
+          <p class="demo-status" id="demo-status">Step 1: tap Lock to lock a fake app.</p>
+          <div class="demo-steps">
+            <button type="button" class="btn btn-primary demo-btn" id="demo-lock">Lock an app</button>
+            <button type="button" class="btn btn-primary demo-btn" id="demo-earn" disabled>Earn +10 scrn points</button>
+            <button type="button" class="btn btn-primary demo-btn" id="demo-convert" disabled>Convert 10 points to 1 minute</button>
+          </div>
+          <dl class="demo-stats">
+            <div><dt>scrn points</dt><dd id="demo-points">0</dd></div>
+            <div><dt>screen time</dt><dd id="demo-minutes">0 min</dd></div>
+            <div><dt>locked app</dt><dd id="demo-locked">Open</dd></div>
+          </dl>
+          <p class="demo-result" id="demo-result" role="status" aria-live="polite"></p>
+          <button type="button" class="btn btn-ghost demo-reset" id="demo-reset">Reset demo</button>
+          <p class="fine">Demo only. The real app uses your habits, points and block list.</p>
+        </div>
+
+        <div class="plate calculator" id="calculator">
+          <p class="mono-label amber">Earn-back calculator</p>
+          <h3 id="calc-title">How many minutes can you earn back?</h3>
+          <label class="calc-label" for="calc-minutes">Minutes a day on blocked apps: <strong id="calc-value">30</strong> min</label>
+          <input type="range" id="calc-minutes" min="0" max="120" step="5" value="30">
+          <p class="calc-out" id="calc-out" role="status" aria-live="polite">Move the slider to see the real math.</p>
+          <ul class="calc-notes">
+            <li>10 scrn points = 1 minute. The 5-minute unlock bundle costs 45 scrn points.</li>
+            <li>The 7 one-a-day habits pay up to 150 scrn points a day = 15 minutes: Touch grass 20, Make your bed 20, Clean your room 30, Reading 20, Deep breathing 20, Journaling 20, Gratitude 20.</li>
+            <li>Push-ups pay 10 per rep (1 minute each) and steps pay 10 per 1,000. Each arcade skill win pays 10.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       06 FAQ
        ============================================================ -->
   <section class="section" id="faq" aria-labelledby="faq-title">
     <div class="wrap faq-grid">
       <header class="faq-intro">
-        <p class="kicker"><span class="kicker-no">05</span> FAQ</p>
+        <p class="kicker"><span class="kicker-no">06</span> FAQ</p>
         <h2 id="faq-title">Questions people ask before installing.</h2>
       </header>
 
@@ -629,7 +820,11 @@
         </details>
         <details>
           <summary>How are photos checked?</summary>
-          <p>The AI checks first. The photo is sent through LockItAll's photo-check proxy to Groq's API for a strict pass or fail verdict, and the AI verdict decides when it answers. Only when the AI cannot answer (for example, offline) do labels on your phone check the photo as the fallback. LockItAll deletes the photo after the check and does not keep it.</p>
+          <p>The AI checks first. A dark or blurry photo asks for a retake before any AI call. Then the photo is sent through LockItAll's photo-check proxy to an AI provider for a strict pass or fail verdict, and the AI verdict decides when it answers. The proxy tries a backup provider if the first one fails. Only when the AI cannot answer (for example, offline) do labels on your phone check the photo as the fallback. LockItAll deletes the photo after the check and does not keep it.</p>
+        </details>
+        <details>
+          <summary>What if the AI photo check fails?</summary>
+          <p>First the service tries a backup AI provider. If the AI still cannot answer, labels on your phone check the photo as the offline fallback. The app shows one plain reason: Photo unclear, AI busy, or No connection. A very dark or blurry photo asks for a retake before any AI call. When the AI says no, the message is Photo unclear.</p>
         </details>
         <details>
           <summary>How does screen time work?</summary>
@@ -641,7 +836,7 @@
         </details>
         <details>
           <summary>Does the app collect data?</summary>
-          <p>Only what it needs, and only after you agree on the first screen. Your progress, monthly habits, streak, saved journal and gratitude words and a short activity log are saved on your phone and synced to your account. Only you and the app's one admin account can read them. Proof photos are sent to Groq's API for the check and are not kept. Your raw step count stays on the phone. The app also saves your phone model, Android version, app version and first and last open time so the admin can count installs. The admin can only read this data and cannot change it. Firebase Analytics gets the same short events to see which parts of the app people use most. The app also checks GitHub for a newer release.</p>
+          <p>Only what it needs, and only after you agree on the first screen. Your progress, monthly habits, streak, saved journal and gratitude words and a short activity log are saved on your phone and synced to your account. Only you and the app's one admin account can read them. Proof photos are sent through LockItAll's proxy to an AI provider for the check and are not kept. Your raw step count stays on the phone. The app also saves your phone model, Android version, app version and first and last open time so the admin can count installs. The admin can only read this data and cannot change it. Firebase Analytics gets the same short events to see which parts of the app people use most. The app also checks GitHub for a newer release.</p>
         </details>
         <details>
           <summary>Do I need an account?</summary>
@@ -667,6 +862,14 @@
           <summary>Why does Play Protect warn me?</summary>
           <p>LockItAll is not on the Play Store. Play Protect often warns about new apps installed from a browser. Tap "More details" and then "Install anyway".</p>
         </details>
+        <details>
+          <summary>How can I support LockItAll?</summary>
+          <p>Just use it and tell a friend. There are no ads, no paid tier and nothing to buy. A supporter tip link is planned, but it is not live yet.</p>
+        </details>
+        <details>
+          <summary>Can I help test LockItAll?</summary>
+          <p>Yes. Install the current APK, try the loop for a few days, and report what went wrong on the <a href="https://github.com/kaflesaksham2-spec/lockitall/issues/new" rel="noopener">GitHub issues page</a>. Please add your phone model and Android version.</p>
+        </details>
       </div>
     </div>
   </section>
@@ -690,7 +893,9 @@
           <li><a href="#habits">Habits</a></li>
           <li><a href="#arcade">The arcade</a></li>
           <li><a href="#privacy">Privacy</a></li>
+          <li><a href="#try">Try it</a></li>
           <li><a href="#faq">FAQ</a></li>
+          <li><a href="changelog.html">Changelog</a></li>
           <li><a href="privacy.html">Privacy Policy</a></li>
           <li><a href="terms.html">Terms</a></li>
         </ul>
@@ -709,6 +914,9 @@
           <li><a href="privacy.html">Privacy Policy</a></li>
           <li><a href="terms.html">Terms</a></li>
           <li><a href="licenses.html">Licenses</a></li>
+          <li><a href="changelog.html">Changelog</a></li>
+          <li><a href="status.html">Photo check status</a></li>
+          <li id="support-item" hidden><a id="support-link" rel="noopener">Support LockItAll</a></li>
           <li><a href="https://github.com/kaflesaksham2-spec/lockitall/issues/new" rel="noopener">Report a bug</a></li>
           <li><a href="https://github.com/kaflesaksham2-spec/lockitall" rel="noopener">GitHub</a></li>
         </ul>
@@ -716,11 +924,11 @@
     </div>
     <div class="footer-bottom">
       <p>Built by one 17-year-old in Nepal. Free while in beta.</p>
-      <p class="footer-fine">Sign-in, sync and AI photo checks use Google Firebase, Cloudflare and Groq. This site has no accounts. Type: Barlow Condensed (OFL).</p>
+      <p class="footer-fine">Sign-in, sync and AI photo checks use Google Firebase, Cloudflare and AI photo providers (Google Gemini, Groq, Cerebras or OpenRouter). This site has no accounts. Type: Barlow Condensed (OFL).</p>
     </div>
   </div>
 </footer>
 
-<script src="app.js?v=6" defer></script>
+<script src="app.js?v=10" defer></script>
 </body>
 </html>

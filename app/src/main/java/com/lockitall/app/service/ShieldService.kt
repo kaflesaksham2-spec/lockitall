@@ -30,7 +30,11 @@ import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.emptyPreferences
 import com.lockitall.app.MainActivity
 import com.lockitall.app.R
+import com.lockitall.app.data.CoachEngine
+import com.lockitall.app.data.CoachRepo
 import com.lockitall.app.data.Keys
+import com.lockitall.app.loki.LokiEvent
+import com.lockitall.app.loki.LokiReactor
 import com.lockitall.app.data.MinutesRepo
 import com.lockitall.app.data.dataStore
 import com.lockitall.app.util.SystemUtils
@@ -41,6 +45,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 /**
  * Foreground service (type specialUse) that:
@@ -59,6 +64,7 @@ class ShieldService : Service() {
         const val EXTRA_TAB = "open_tab"
         const val TAB_ARCADE = "arcade"
         const val TAB_TASKS = "tasks"
+        const val TAB_TASKS_FOCUS = "tasks_focus"
         const val TAB_SKILL = "skill"
         const val TAB_CHANCE = "chance"
         const val TAB_CONVERT = "convert"
@@ -66,6 +72,9 @@ class ShieldService : Service() {
         // 500 ms is the fastest poll we allow. Slower = lighter on the battery.
         private const val POLL_MS = 500L
         private const val ONE_MINUTE_MS = 60_000L
+        // Earn-while-you-wait: after this wait on the shield, a quick mission pays 5 points.
+        // CoachRepo enforces the daily cap (CoachEngine.QUICK_DAILY_CAP).
+        private const val QUICK_WAIT_MS = 60_000L
 
         fun start(context: Context) {
             try {
@@ -103,6 +112,11 @@ class ShieldService : Service() {
     private var lastScreenMinutes = 0
     private var firstPoll = true
     private var polling = false
+    private var shieldShownAt = 0L
+    private var quickClaimed = false
+    private var quickLimitHit = false
+    private var quickClaimedKeys: Set<String> = emptySet()
+    private var emergencyLastDay: String = ""
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -126,11 +140,15 @@ class ShieldService : Service() {
             protected = withContext(Dispatchers.IO) { SystemUtils.protectedPackages(applicationContext) }
         }
 
-        // Keep the block list fresh while the service runs.
+        // Keep the block list and mission counters fresh while the service runs.
         scope.launch {
             applicationContext.dataStore.data
                 .catch { emit(emptyPreferences()) }
-                .collect { prefs -> blocked = prefs[Keys.BLOCKED] ?: emptySet() }
+                .collect { prefs ->
+                    blocked = prefs[Keys.BLOCKED] ?: emptySet()
+                    quickClaimedKeys = prefs[Keys.QUICK_MISSIONS_CLAIMED] ?: emptySet()
+                    emergencyLastDay = prefs[Keys.EMERGENCY_UNLOCK_DAY] ?: ""
+                }
         }
     }
 
@@ -256,11 +274,13 @@ class ShieldService : Service() {
                     msIntoMinute = 0L
                     hideTimer()
                     showShield(pkg, MinutesRepo.tokens.value)
+                    updateQuickMission()
                 }
             } else {
                 msIntoMinute = 0L
                 hideTimer()
                 showShield(pkg, MinutesRepo.tokens.value)
+                updateQuickMission()
             }
         } else {
             // Home screen, LockItAll itself, a non-blocked app or system UI: pause and hide.
@@ -306,6 +326,9 @@ class ShieldService : Service() {
         }
         val themed = ContextThemeWrapper(this, R.style.Theme_LockItAll_Shield)
         val view = LayoutInflater.from(themed).inflate(R.layout.view_shield, null)
+        // New shield: start the earn-while-you-wait timer from zero.
+        shieldShownAt = SystemClock.elapsedRealtime()
+        quickClaimed = false
         bindShield(view, pkg, balance)
 
         val params = WindowManager.LayoutParams(
@@ -350,6 +373,75 @@ class ShieldService : Service() {
         val chance = view.findViewById<View>(R.id.btnChance)
         chance.visibility = if (tokens >= 1) View.VISIBLE else View.GONE
         chance.setOnClickListener { openMain(TAB_CHANCE) }
+
+        // Quick mission: claimed once per shield showing, after the wait, and max 2 a day.
+        view.findViewById<View>(R.id.btnQuickMission).setOnClickListener {
+            if (quickClaimed || quickLimitHit) return@setOnClickListener
+            val app = applicationContext
+            scope.launch {
+                val ok = runCatching { CoachRepo.claimQuickMission(app) }.getOrDefault(false)
+                if (ok) quickClaimed = true else quickLimitHit = true
+                updateQuickMission()
+                if (ok) {
+                    val usedAfter = CoachEngine.quickUsedToday(quickClaimedKeys, LocalDate.now()) + 1
+                    runCatching {
+                        LokiReactor.react(
+                            app,
+                            if (usedAfter >= CoachEngine.QUICK_DAILY_CAP) LokiEvent.DAILY_CAP else LokiEvent.QUICK_MISSION
+                        )
+                    }
+                }
+            }
+        }
+
+        // Emergency unlock: 2 free minutes, once a day.
+        view.findViewById<View>(R.id.btnEmergency).setOnClickListener {
+            val app = applicationContext
+            scope.launch {
+                val ok = runCatching { CoachRepo.useEmergencyUnlock(app) }.getOrDefault(false)
+                emergencyLastDay = LocalDate.now().toString()
+                if (ok) {
+                    runCatching { LokiReactor.react(app, LokiEvent.EMERGENCY_UNLOCK) }
+                    hideShield()
+                    hideTimer()
+                } else {
+                    updateQuickMission()
+                }
+            }
+        }
+    }
+
+    /** Updates the wait countdown, the quick mission button and the emergency button on the shield. */
+    private fun updateQuickMission() {
+        val view = shieldView ?: return
+        val timer = view.findViewById<TextView>(R.id.shieldWaitTimer)
+        val button = view.findViewById<TextView>(R.id.btnQuickMission)
+        view.findViewById<TextView>(R.id.shieldBalance).text = "${MinutesRepo.tokens.value} scrn points"
+        val today = LocalDate.now()
+        val emergency = view.findViewById<TextView>(R.id.btnEmergency)
+        emergency.visibility = if (CoachEngine.canUseEmergencyUnlock(emergencyLastDay, today)) View.VISIBLE else View.GONE
+
+        val left = QUICK_WAIT_MS - (SystemClock.elapsedRealtime() - shieldShownAt)
+        if (left > 0) {
+            timer.text = "Quick mission in ${(left + 999) / 1000}s"
+            button.visibility = View.GONE
+        } else if (quickClaimed) {
+            timer.text = "Quick mission done. Nice."
+            button.visibility = View.GONE
+        } else {
+            val canEarn = quickLimitHit || CoachEngine.nextQuickKey(quickClaimedKeys, today) != null
+            if (!canEarn) {
+                timer.text = "Quick mission limit reached (${CoachEngine.QUICK_DAILY_CAP} a day). Back tomorrow."
+                button.visibility = View.GONE
+            } else {
+                timer.text = "Quick mission ready"
+                button.visibility = View.VISIBLE
+                button.isEnabled = true
+                button.isClickable = true
+                button.alpha = 1f
+                button.text = "Quick mission: 10 slow breaths · +${CoachEngine.QUICK_POINTS} scrn points"
+            }
+        }
     }
 
     private fun hideShield() {
@@ -361,6 +453,9 @@ class ShieldService : Service() {
         }
         shieldView = null
         shownForPackage = null
+        shieldShownAt = 0L
+        quickClaimed = false
+        quickLimitHit = false
     }
 
     // ---------- Tiny floating timer ----------

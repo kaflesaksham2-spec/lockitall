@@ -6,8 +6,8 @@
   var CONFIG = {
     githubUser: "kaflesaksham2-spec",
     repo: "lockitall",
-    tag: "v1.7",
-    apkName: "LockItAll-v1.7.apk",
+    tag: "v1.8",
+    apkName: "LockItAll-v1.8.apk",
     // Supporter tip link. Leave empty until the founder has a real link;
     // the footer entry stays hidden while this is empty. No paid tier, no ads.
     tipUrl: ""

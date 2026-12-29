@@ -1,18 +1,17 @@
 {
-  "version": "1.7",
-  "versionCode": 8,
-  "apkUrl": "https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.7/LockItAll-v1.7.apk",
-  "sha256": "b92d52e83eb5e5e023ffc341d957813b78cc9b26c22e0697be2aae328669d769",
-  "sizeBytes": 81164833,
+  "version": "1.8",
+  "versionCode": 9,
+  "apkUrl": "https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.8/LockItAll-v1.8.apk",
+  "sha256": "34e9edb43dca51960cca033c5e1b67bc78d208c914d4cbf335a63bbbdaca428c",
+  "sizeBytes": 69853309,
   "minAndroid": "8.0",
-  "publishedAt": "2026-12-27",
+  "publishedAt": "2026-12-29",
   "changelog": [
-    "Add your name and date of birth first, right after sign-in. Date of birth now has three simple boxes: day, month, year.",
-    "Pick as many habits as you want for the month. The old 5-habit limit is gone, and every pick is saved to your account.",
-    "Reminders come every 2 hours, from 8:00 to 22:00, like friendly nudges. Turn them on or off in one tap.",
-    "Push-ups count by themselves with a live body skeleton. The small +1 and -1 tap buttons are gone.",
-    "Wrapped opens only at set times: Saturday and Sunday for the week, the last 5 days of each month, and the last 5 days of December for the year.",
-    "New About page: change your name, date of birth, month habits, reminders, permissions and account in one place.",
-    "Admin is view only: see how many phones have the app, who is using it and who they are, but no changes to anyone's scrn points or data."
+    "Loki mascot system: 111+ distinct expressions with identity, moods, reactions, and lightweight animations.",
+    "Per-phone Loki identity with controlled random naming, manual rename, and visible mascot in Setup.",
+    "Context-aware reactions for missions, habits, points, streaks, photo checks, emergency unlock, and welcome back.",
+    "Smart notifications: categories, quiet hours, daily limits, cooldown, dedup, prioritization, and single-alarm scheduling.",
+    "Photo check worker deployed with Gemini/Groq/Cerebras/OpenRouter failover.",
+    "Setup screen now shows your Loki companion and lets you ask for a new name."
   ]
 }

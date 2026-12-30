@@ -33,7 +33,8 @@ class BootReceiver : BroadcastReceiver() {
                 ) {
                     ShieldService.start(app)
                 }
-                // Put Loki's next smart check-in back after a reboot or update.
+                // Remove any old repeating 2-hour alarms, then put Loki's next smart check-in back.
+                ReminderScheduler.cancel(app)
                 if (AuthRepo.currentUser() != null) {
                     LokiNotificationScheduler.scheduleNext(app)
                 }

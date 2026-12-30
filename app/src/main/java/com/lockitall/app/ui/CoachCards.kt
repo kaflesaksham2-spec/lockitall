@@ -95,7 +95,11 @@ fun CoachSection(onChanged: () -> Unit = {}) {
                 Spacer(Modifier.height(4.dp))
                 if (missions.isEmpty()) {
                     Text(
-                        text = "Both missions are done today. New ones come at 08:00 and 20:00.",
+                        text = if (hourNow < 20) {
+                            "Morning mission is done. The evening mission opens at 20:00."
+                        } else {
+                            "Both missions are done today. New ones come at 08:00 and 20:00."
+                        },
                         color = Paper,
                         fontSize = 13.sp
                     )

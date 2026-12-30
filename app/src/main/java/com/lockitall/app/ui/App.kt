@@ -157,10 +157,15 @@ fun AppRoot(openTab: StateFlow<String?>, onTabConsumed: () -> Unit) {
             HabitRepo.refreshCustom(context)
             // Reminders are always on while signed in. No separate switch.
             val time = UserData.reminderTime(context)
-            if (time.isEmpty()) UserData.setReminderTime(context, "08:00") else scope.launch { LokiNotificationScheduler.scheduleNext(context) }
+            if (time.isEmpty()) UserData.setReminderTime(context, "08:00") else scope.launch {
+                ReminderScheduler.cancel(context)
+                LokiNotificationScheduler.scheduleNext(context)
+            }
             UserData.registerInstall(context)
             LockWidget.updateAll(context)
             scope.launch {
+                // Rotate Loki's name on open when the 14-day window ends.
+                runCatching { LokiRepo.identity(context, autoRotate = true) }
                 val stats = runCatching { LokiRepo.stats(context) }.getOrNull()
                 if (stats?.firstMetDay.isNullOrBlank()) {
                     runCatching { LokiReactor.react(context, LokiEvent.FIRST_MEET) }

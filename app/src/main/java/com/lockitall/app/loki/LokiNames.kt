@@ -56,6 +56,7 @@ object LokiNames {
         val seen = LinkedHashSet<String>()
         specials.forEach { seen.add(it) }
         for (t in titles) for (c in cores) seen.add("$t $c")
+        addAll(seen)
     }
 
     const val MODE_RANDOM = "random"
@@ -76,7 +77,7 @@ object LokiNames {
             base = emptySet()
             options = available(base)
         }
-        if (options.isEmpty()) return (current ?: pool.first()) to base
+        if (options.isEmpty()) return (current ?: pool.firstOrNull() ?: "Loki") to base
         val name = options[rng.nextInt(options.size)]
         return name to (base + name)
     }

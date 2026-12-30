@@ -32,6 +32,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,15 +52,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.datastore.preferences.core.edit
 import com.lockitall.app.BuildConfig
 import com.lockitall.app.R
 import com.lockitall.app.data.AuthRepo
 import com.lockitall.app.data.HabitRepo
+import com.lockitall.app.data.Keys
 import com.lockitall.app.data.SyncManager
 import com.lockitall.app.data.SyncStatus
 import com.lockitall.app.data.UserData
+import com.lockitall.app.data.dataStore
 import com.lockitall.app.loki.LokiCatalog
+import com.lockitall.app.loki.LokiNotificationPrefs
 import com.lockitall.app.loki.LokiRepo
+import com.lockitall.app.service.LokiNotificationScheduler
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
@@ -119,6 +126,7 @@ fun SetupScreen(
     var chosenNow by remember { mutableStateOf<List<String>>(emptyList()) }
     var lokiName by remember { mutableStateOf("") }
     var lokiExpr by remember { mutableStateOf("happy") }
+    var notifPrefs by remember { mutableStateOf(LokiNotificationPrefs()) }
     var wrappedOpen by remember { mutableStateOf(false) }
     var exportBusy by remember { mutableStateOf(false) }
     var exportMessage by remember { mutableStateOf<String?>(null) }
@@ -140,6 +148,26 @@ fun SetupScreen(
         val identity = LokiRepo.identity(context, autoRotate = false)
         lokiName = identity.name
         lokiExpr = identity.favorite
+        notifPrefs = LokiNotificationScheduler.readPrefs(context.dataStore.data.first())
+    }
+
+    val applyNotif: (LokiNotificationPrefs) -> Unit = { next ->
+        notifPrefs = next
+        scope.launch {
+            context.dataStore.edit { p ->
+                p[Keys.LOKI_NOTIF_MASTER] = next.master
+                p[Keys.LOKI_NOTIF_HABIT] = next.habit
+                p[Keys.LOKI_NOTIF_STUDY] = next.study
+                p[Keys.LOKI_NOTIF_MISSION] = next.mission
+                p[Keys.LOKI_NOTIF_REWARD] = next.reward
+                p[Keys.LOKI_NOTIF_MOTIVATION] = next.motivation
+                p[Keys.LOKI_QUIET_START] = next.quietStart
+                p[Keys.LOKI_QUIET_END] = next.quietEnd
+                p[Keys.LOKI_NOTIF_DAILY_LIMIT] = next.dailyLimit
+                p[Keys.LOKI_NOTIF_COOLDOWN_MIN] = next.cooldownMinutes
+            }
+            if (next.master) LokiNotificationScheduler.scheduleNext(context) else LokiNotificationScheduler.cancel(context)
+        }
     }
 
     val currentUser = AuthRepo.currentUser()
@@ -382,6 +410,68 @@ fun SetupScreen(
             colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Amber)
         ) {
             Text("Ask Loki for a new name", fontFamily = Display, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+
+        // ----- Smart notifications -----
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = LineColor, thickness = 2.dp)
+        Spacer(Modifier.height(14.dp))
+        SectionTitle("SMART NOTIFICATIONS")
+        Text(
+            text = "Loki sends a few useful check-ins. Quiet hours, a daily limit and a cooldown stop spam. All settings stay on this phone.",
+            color = Muted,
+            fontSize = 13.sp,
+            lineHeight = 18.sp
+        )
+        Spacer(Modifier.height(6.dp))
+        NotifSwitchRow("Smart notifications", notifPrefs.master) { on ->
+            applyNotif(notifPrefs.copy(master = on))
+        }
+        if (notifPrefs.master) {
+            Spacer(Modifier.height(4.dp))
+            NotifSwitchRow("Habits", notifPrefs.habit) { on -> applyNotif(notifPrefs.copy(habit = on)) }
+            NotifSwitchRow("Study", notifPrefs.study) { on -> applyNotif(notifPrefs.copy(study = on)) }
+            NotifSwitchRow("Missions", notifPrefs.mission) { on -> applyNotif(notifPrefs.copy(mission = on)) }
+            NotifSwitchRow("Rewards", notifPrefs.reward) { on -> applyNotif(notifPrefs.copy(reward = on)) }
+            NotifSwitchRow("Motivation", notifPrefs.motivation) { on -> applyNotif(notifPrefs.copy(motivation = on)) }
+            Spacer(Modifier.height(8.dp))
+            Text("Quiet hours", color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("21:00" to "07:00", "22:00" to "07:00", "23:00" to "08:00", "00:00" to "00:00").forEach { (start, end) ->
+                    val label = if (start == end) "Off" else "${start.take(2)}–${end.take(2)}"
+                    val on = notifPrefs.quietStart == start && notifPrefs.quietEnd == end
+                    NotifChoice(label, on, Modifier.weight(1f)) {
+                        applyNotif(notifPrefs.copy(quietStart = start, quietEnd = end))
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Daily limit", color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(2, 3, 4, 6).forEach { n ->
+                    NotifChoice("$n", notifPrefs.dailyLimit == n, Modifier.weight(1f)) {
+                        applyNotif(notifPrefs.copy(dailyLimit = n))
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Cooldown between check-ins", color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(30, 60, 90, 120).forEach { n ->
+                    NotifChoice("${n}m", notifPrefs.cooldownMinutes == n, Modifier.weight(1f)) {
+                        applyNotif(notifPrefs.copy(cooldownMinutes = n))
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Next check-ins respect these limits. Loki will not send more than ${notifPrefs.dailyLimit} a day.",
+                color = Faint,
+                fontSize = 11.sp
+            )
         }
 
         // ----- Wrapped -----
@@ -809,6 +899,42 @@ private fun PolicyLinks() {
 }
 
 @Composable
+private fun NotifSwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = Paper, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun NotifChoice(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier.height(36.dp).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            color = if (selected) Amber else PanelRaised,
+            shape = RoundedCornerShape(6.dp),
+            border = BorderStroke(1.dp, if (selected) Amber else LineStrong),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = label,
+                    color = if (selected) OnAmber else Paper,
+                    fontFamily = Display,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SectionTitle(text: String) {
     Text(
         text = text,
@@ -898,21 +1024,13 @@ private fun SetupStep(
 }
 
 private const val CHANGELOG_TEXT =
-    "v1.8 (this update)\n" +
-    "• Wrapped is now a full-screen story with more stats.\n" +
-    "• App names and late-night use stay on this phone only.\n" +
-    "• Restore from cloud now puts the backup back into the app.\n" +
-    "• Reminders are always on and deep-link to today's focus card.\n" +
-    "• Two streak recovery nudges each day.\n" +
-    "• Photo check has a Try again button.\n" +
-    "• Export data as JSON, CSV or PDF.\n" +
-    "• Home screen widget with Loki the Lock.\n" +
-    "• Loki now has six moods and smarter, escalating reminders.\n" +
-    "• Reminder tones adapt to what you tap, on your phone only.\n" +
-    "• Easier onboarding, invite link and feedback button.\n" +
-    "• Starter packs give one streak freeze.\n" +
-    "• Name and date of birth are not asked again in About.\n" +
-    "• Admin sees points, streaks and habit totals, not tab history."
+    "v1.9 (this update)\n" +
+    "• Fixed the sign-in crash caused by an empty Loki name list.\n" +
+    "• Fixed the background ML Kit crash on startup.\n" +
+    "• Added smart notification settings: categories, quiet hours, daily limit and cooldown.\n" +
+    "• Notification checks now handle missing permission safely.\n" +
+    "• Fixed welcome-back detection and the 14-day Loki name rotation.\n" +
+    "• Fixed the daily mission message after the morning mission is done."
 
 private fun shareExport(context: Context, file: File, mime: String, subject: String) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)

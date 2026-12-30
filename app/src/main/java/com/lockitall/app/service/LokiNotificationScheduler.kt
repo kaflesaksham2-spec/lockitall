@@ -191,6 +191,10 @@ object LokiNotificationScheduler {
         val finalBody = resolvedBody.replace("Loki", identityName)
 
         val nm = NotificationManagerCompat.from(app)
+        if (!nm.areNotificationsEnabled()) {
+            scheduleNext(app)
+            return
+        }
         val openIntent = Intent(app, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             putExtra(ShieldService.EXTRA_TAB, ShieldService.TAB_TASKS_FOCUS)
@@ -206,7 +210,12 @@ object LokiNotificationScheduler {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setColor(0xFFFFB31A.toInt())
-        nm.notify(2100 + category.ordinal, builder.build())
+        try {
+            nm.notify(2100 + category.ordinal, builder.build())
+        } catch (_: SecurityException) {
+            scheduleNext(app)
+            return
+        }
 
         val newState = LokiNotificationRules.markSent(state, now, key)
         runCatching {

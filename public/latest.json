@@ -1,17 +1,17 @@
 {
-  "version": "1.8",
-  "versionCode": 9,
-  "apkUrl": "https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.8/LockItAll-v1.8.apk",
-  "sha256": "34e9edb43dca51960cca033c5e1b67bc78d208c914d4cbf335a63bbbdaca428c",
+  "version": "1.9",
+  "versionCode": 10,
+  "apkUrl": "https://github.com/kaflesaksham2-spec/lockitall/releases/download/v1.9/LockItAll-v1.9.apk",
+  "sha256": "3f3cdfd7ceeda3d8e127f10412a0ef90b70af80ad46ab42f1ad515b5af600a16",
   "sizeBytes": 69853309,
   "minAndroid": "8.0",
-  "publishedAt": "2026-12-29",
+  "publishedAt": "2026-12-30",
   "changelog": [
-    "Loki mascot system: 111+ distinct expressions with identity, moods, reactions, and lightweight animations.",
-    "Per-phone Loki identity with controlled random naming, manual rename, and visible mascot in Setup.",
-    "Context-aware reactions for missions, habits, points, streaks, photo checks, emergency unlock, and welcome back.",
-    "Smart notifications: categories, quiet hours, daily limits, cooldown, dedup, prioritization, and single-alarm scheduling.",
-    "Photo check worker deployed with Gemini/Groq/Cerebras/OpenRouter failover.",
-    "Setup screen now shows your Loki companion and lets you ask for a new name."
+    "Fixed the crash after sign-in caused by an empty Loki name list.",
+    "Fixed the repeated background ML Kit crash on startup.",
+    "Added smart notification settings: categories, quiet hours, daily limit and cooldown.",
+    "Notification checks now handle missing permission safely.",
+    "Fixed welcome-back detection and the 14-day Loki name rotation.",
+    "Fixed the daily mission message after the morning mission is done."
   ]
 }

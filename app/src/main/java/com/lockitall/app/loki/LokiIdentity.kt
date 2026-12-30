@@ -16,7 +16,7 @@ object LokiIdentityRules {
     const val AUTO_ROTATE_MS = 14L * 24L * 60L * 60L * 1000L
 
     val starterExpressions: List<String> = listOf(
-        "happy", "sleepy", "motivational", "focused", "cute", "proud", "detective", "cheerful"
+        "happy", "sleepy", "motivational", "focused", "cute", "proud", "detective", "welcome"
     )
 
     fun newId(rng: Random = Random.Default): String {

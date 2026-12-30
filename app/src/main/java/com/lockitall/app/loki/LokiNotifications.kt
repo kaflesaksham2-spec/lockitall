@@ -199,6 +199,7 @@ object LokiNotificationRules {
         eveningMissionClaimed: Boolean,
         inactiveDays: Int
     ): LokiTrigger? {
+        if (!prefs.master) return null
         val s = resetDailyIfNeeded(state, now)
         val candidates = candidateTriggers(now, prefs, s, doneToday, morningMissionClaimed, eveningMissionClaimed, inactiveDays)
             .sortedWith(compareBy<LokiTrigger> { it.atMillis }.thenByDescending { it.priority })

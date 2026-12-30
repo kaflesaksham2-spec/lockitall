@@ -15,9 +15,10 @@ class LokiNotificationRulesTest {
 
     @Test
     fun dailyLimitBlocks() {
+        val now = System.currentTimeMillis()
         val prefs = LokiNotificationPrefs(dailyLimit = 1)
-        val state = LokiNotificationState(dayKey = LokiNotificationRules.dayKey(0L), sentToday = 1)
-        assertFalse(LokiNotificationRules.canSend(LokiCategory.HABIT, System.currentTimeMillis(), prefs, state, "k"))
+        val state = LokiNotificationState(dayKey = LokiNotificationRules.dayKey(now), sentToday = 1)
+        assertFalse(LokiNotificationRules.canSend(LokiCategory.HABIT, now, prefs, state, "k"))
     }
 
     @Test
@@ -42,6 +43,14 @@ class LokiNotificationRulesTest {
         val prefs = LokiNotificationPrefs(mission = false)
         val state = LokiNotificationState(dayKey = LokiNotificationRules.dayKey(now))
         assertFalse(LokiNotificationRules.canSend(LokiCategory.MISSION, now, prefs, state, "k"))
+    }
+
+    @Test
+    fun masterOffSchedulesNothing() {
+        val now = System.currentTimeMillis()
+        val prefs = LokiNotificationPrefs(master = false)
+        val state = LokiNotificationState(dayKey = LokiNotificationRules.dayKey(now))
+        assertTrue(LokiNotificationRules.nextTrigger(now, prefs, state, false, false, false, 0) == null)
     }
 
     @Test

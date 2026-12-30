@@ -63,8 +63,10 @@ object LokiReactor {
     suspend fun maybeWelcomeBack(context: Context): LokiMoment? {
         val lastSeen = LokiRepo.lastSeenAt(context)
         val now = System.currentTimeMillis()
-        if (!LokiIdentityRules.longBreak(lastSeen, now)) return null
+        val away = LokiIdentityRules.longBreak(lastSeen, now)
+        // Always remember the last open, so a normal daily open does not look like a break.
         LokiRepo.noteSeen(context, now)
+        if (!away) return null
         return react(context, LokiEvent.RETURN_AFTER_BREAK)
     }
 
